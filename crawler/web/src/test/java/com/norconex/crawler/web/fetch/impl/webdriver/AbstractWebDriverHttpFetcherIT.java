@@ -276,7 +276,7 @@ public abstract class AbstractWebDriverHttpFetcherIT {
         assertThat(mem.getUpsertCount()).isNotZero();
         var doc = mem.getUpsertRequests().get(0);
         assertThat(doc.getMetadata()
-                .getString("dc:title"))
+                .getString("title"))
                         .isEqualTo("Awesome!");
         assertThat(WebTestUtil.docText(doc)).contains("Melon");
     }
