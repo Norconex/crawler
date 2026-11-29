@@ -27,6 +27,14 @@ An optional, user-supplied label for this step in the importer pipeline. It has 
 
 Text logged as the reason for the rejection. Without it the log names the condition that triggered the rejection, or the handler itself. Worth setting when several `Reject` handlers can fire, so the log says which rule dropped the document.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 Stops processing the document and drops it from the crawl. Usually the `then` branch of an [If](./If), as in "if the title is blank, reject".

@@ -45,6 +45,14 @@ crawler threads fetch documents or run other handlers, which keeps parsing-heavy
 documents (large PDFs, OCR) from taking every thread. All documents share the same
 Tika parser whatever the size, so a limit costs no memory.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The following example defined a TikaParser with a custom configuration file.

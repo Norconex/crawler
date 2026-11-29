@@ -145,6 +145,14 @@ Limits the number of characters read from the document for language detection.
 
 Sets the character encoding of the source document to ensure proper reading and processing.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The following example detects whether pages are English or French, falling back to English if detection failed.

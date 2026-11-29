@@ -45,6 +45,14 @@ Specifies the logging level.
 
 Adds a custom prefix to log messages for identification.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The following logs the value of any `document.reference` and `document.title` document metadata fields.
