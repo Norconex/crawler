@@ -112,9 +112,17 @@ Name of a document field holding the original language. Takes precedence over
 The languages to translate *to*. One child document is created per language,
 per document.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ### userKey
 
 User key for the **lingo24** API.
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
 
 ## Examples
 

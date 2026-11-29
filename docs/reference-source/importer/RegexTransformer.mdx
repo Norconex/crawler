@@ -44,6 +44,14 @@ Regular expression list of patterns to match.
 
 Sets the character encoding of the source document to ensure proper reading and processing.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The first pattern below extracts what look like email addresses into an `email` field (a simplified regex). The second extracts field names and values from the `label` and `value` cells of an HTML table.

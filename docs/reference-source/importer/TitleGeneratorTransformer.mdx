@@ -79,6 +79,14 @@ Sets the maximum allowable length for the generated title.
 
 A target field name used to store the value.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The follow example will check if the first line looks like a title and if not, it will store the first sentence, up to 200 characters, in a field called title.

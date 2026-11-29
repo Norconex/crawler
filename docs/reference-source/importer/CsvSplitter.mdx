@@ -65,9 +65,17 @@ Identifies the column whose values will be used as document references.
 
 Specifies the character used to separate fields in the CSV file, such as a comma or tab.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ### useFirstRowAsFields
 
 Indicates whether the first row of the CSV file should be treated as field names.
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
 
 ## Examples
 

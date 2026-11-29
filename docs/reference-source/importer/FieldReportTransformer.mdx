@@ -41,6 +41,14 @@ Limits the maximum number of field samples included in the report.
 
 Sets the character limit for truncating field samples in the report.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ### withHeaders
 
 Determines whether the report includes headers for easier readability.

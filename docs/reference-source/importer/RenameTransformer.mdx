@@ -30,6 +30,14 @@ An optional, user-supplied label for this step in the importer pipeline. It has 
 
 A list of DOM extraction operations to perform, each targeting a specific element selector and specifying what to extract and where to store it.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The above example renames a "dc.title" field to "title", overwriting any existing values in "title".

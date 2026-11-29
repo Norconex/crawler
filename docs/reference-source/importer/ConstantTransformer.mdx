@@ -40,6 +40,14 @@ An optional, user-supplied label for this step in the importer pipeline. It has 
 
 What to do if a target field of the same name already exist.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The following example adds a constant to incoming documents to identify they were web and mobile documents plus a constant number

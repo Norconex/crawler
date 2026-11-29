@@ -44,6 +44,14 @@ One or more replacements to perform, each pairing a `fieldMatcher` (which fields
 
 Sets the character encoding of the source document to ensure proper reading and processing.
 
+### unless
+
+A condition a document must not meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
+### when
+
+A condition a document must meet for this handler to run. Without one, the handler runs on every document it is made for. See [Flow Control](../importer-flow-control#when-and-unless-on-a-handler).
+
 ## Examples
 
 The following example replaces occurrences of "apple" to "orange" in the "fruit" field.
