@@ -34,9 +34,9 @@ It is possible to specify a locale used for formatting dates. The locale is the 
 
 ## Properties
 
-### fromField
+### fieldMatcher
 
-specifies the document field containing the date to be reformatted.
+Specifies the document field(s) containing the dates to be reformatted. This is a text matcher: a plain field name matches that field only, while a wildcard or regular expression can match several fields. Without a `toField`, the dates of each matching field are replaced in that same field. With a `toField`, the dates of all matching fields are stored together in it.
 
 ### fromFormats
 
@@ -88,7 +88,7 @@ The following converts a date that is sometimes obtained from the HTTP header "L
   json={{
     "handler": {
       "class": "DateFormatTransformer",
-      "fromField": "Last-Modified",
+      "fieldMatcher": "Last-Modified",
       "toField": "solr_date",
       "toFormat": "yyyy-MM-dd'T'HH:mm:ss.SSS'Z",
       "fromFormats": [
@@ -100,7 +100,7 @@ The following converts a date that is sometimes obtained from the HTTP header "L
   xml={`
 <handler>
   <class>DateFormatTransformer</class>
-  <fromField>Last-Modified</fromField>
+  <fieldMatcher>Last-Modified</fieldMatcher>
   <toField>solr_date</toField>
   <toFormat>yyyy-MM-dd'T'HH:mm:ss.SSS'Z</toFormat>
   <fromFormats>
