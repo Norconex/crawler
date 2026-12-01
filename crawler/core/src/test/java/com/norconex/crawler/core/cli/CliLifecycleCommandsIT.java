@@ -74,7 +74,7 @@ class CliLifecycleCommandsIT {
         var events = exit.getEventNames();
 
         assertThat(events).containsSubsequence(
-                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
                 CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_END,
@@ -82,9 +82,22 @@ class CliLifecycleCommandsIT {
                 CrawlerEvent.CRAWLER_COMMAND_BEGIN,
                 CrawlerEvent.CRAWLER_CRAWL_BEGIN);
 
+        // A run, and within it a new crawl session. The run ends before its
+        // session is closed (which is when the committers close).
+        assertThat(events).containsSubsequence(
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
+                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                CrawlerEvent.CRAWLER_COMMAND_BEGIN,
+                CrawlerEvent.CRAWLER_CRAWL_BEGIN,
+                CrawlerEvent.CRAWLER_CRAWL_END,
+                CrawlerEvent.CRAWLER_COMMAND_END,
+                CrawlerEvent.CRAWLER_RUN_END,
+                CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN);
+
         assertThat(events).containsSubsequence(
                 CrawlerEvent.CRAWLER_CRAWL_END,
                 CrawlerEvent.CRAWLER_COMMAND_END,
+                CrawlerEvent.CRAWLER_RUN_END,
                 CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_END,
@@ -118,9 +131,15 @@ class CliLifecycleCommandsIT {
 
         assertThat(exit.isOK()).isTrue();
 
+        // Cleaning is a run, but not a crawl session.
+        assertThat(exit.getEventNames()).contains(
+                CrawlerEvent.CRAWLER_RUN_BEGIN, CrawlerEvent.CRAWLER_RUN_END)
+                .doesNotContain(CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                        CrawlerEvent.CRAWLER_SESSION_END);
+
         CrawlerExecutionAssertions.assertEventSequence(
                 exit.getEventNames(),
-                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
                 CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_END,
@@ -133,6 +152,7 @@ class CliLifecycleCommandsIT {
                 CommitterServiceEvent.COMMITTER_SERVICE_CLEAN_END,
                 CrawlerEvent.CRAWLER_CLEAN_END,
                 CrawlerEvent.CRAWLER_COMMAND_END,
+                CrawlerEvent.CRAWLER_RUN_END,
                 CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_END,
@@ -152,8 +172,8 @@ class CliLifecycleCommandsIT {
         var events = exit.getEventNames();
 
         assertThat(events).containsSubsequence(
-                // Session start
-                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                // Run start
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
 
                 // Init
                 CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN,
@@ -171,7 +191,8 @@ class CliLifecycleCommandsIT {
                 CrawlerEvent.CRAWLER_CLEAN_END,
                 CrawlerEvent.CRAWLER_COMMAND_END,
 
-                // Regular crawl flow (second command)
+                // The crawl begins a new session (after the clean), then flows
+                CrawlerEvent.CRAWLER_SESSION_BEGIN,
                 CrawlerEvent.CRAWLER_COMMAND_BEGIN,
                 CrawlerEvent.CRAWLER_CRAWL_BEGIN,
                 CrawlerEvent.DOCUMENT_QUEUED,
@@ -223,7 +244,7 @@ class CliLifecycleCommandsIT {
 
         CrawlerExecutionAssertions.assertEventSequence(
                 exit.getEventNames(),
-                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
                 CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_END,
@@ -232,6 +253,7 @@ class CliLifecycleCommandsIT {
                 CrawlerEvent.CRAWLER_STORE_EXPORT_BEGIN,
                 CrawlerEvent.CRAWLER_STORE_EXPORT_END,
                 CrawlerEvent.CRAWLER_COMMAND_END,
+                CrawlerEvent.CRAWLER_RUN_END,
                 CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_END,
@@ -257,7 +279,7 @@ class CliLifecycleCommandsIT {
 
         CrawlerExecutionAssertions.assertEventSequence(
                 exit.getEventNames(),
-                CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                CrawlerEvent.CRAWLER_RUN_BEGIN,
                 CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_BEGIN,
                 CommitterEvent.COMMITTER_INIT_END,
@@ -266,6 +288,7 @@ class CliLifecycleCommandsIT {
                 CrawlerEvent.CRAWLER_STORE_IMPORT_BEGIN,
                 CrawlerEvent.CRAWLER_STORE_IMPORT_END,
                 CrawlerEvent.CRAWLER_COMMAND_END,
+                CrawlerEvent.CRAWLER_RUN_END,
                 CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_BEGIN,
                 CommitterEvent.COMMITTER_CLOSE_END,
@@ -384,6 +407,43 @@ class CliLifecycleCommandsIT {
                 CrawlerEvent.CRAWLER_CRAWL_BEGIN,
                 CrawlerEvent.DOCUMENT_QUEUED,
                 CrawlerEvent.DOCUMENT_PROCESSING_BEGIN);
+    }
+
+    /**
+     * A crawl session is a crawl from begin to finish, however many runs it
+     * takes: it begins with the first run and ends with the run that completes
+     * it. Every run, whether it begins, resumes or completes a session, is told
+     * apart by its own begin and end.
+     */
+    @Test
+    void testSessionEventsAreForTheSessionAndRunEventsForEachRun() {
+        // One document and a limit of one: the first run stops at the limit,
+        // leaving the session unfinished, and the second resumes it and
+        // finishes it.
+        var first = StandaloneCliCrawlerLauncher.builder()
+                .args(List.of("start")).workDir(tempDir).build()
+                .launch(oneDocConfig());
+        var second = StandaloneCliCrawlerLauncher.builder()
+                .args(List.of("start")).workDir(tempDir).build()
+                .launch(oneDocConfig());
+        assertThat(first.isOK()).isTrue();
+        assertThat(second.isOK()).isTrue();
+
+        assertThat(first.getEventNames())
+                .as("the run that begins the session")
+                .containsSubsequence(CrawlerEvent.CRAWLER_RUN_BEGIN,
+                        CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                        CrawlerEvent.CRAWLER_RUN_END)
+                .as("it stopped, so the session is not over")
+                .doesNotContain(CrawlerEvent.CRAWLER_SESSION_END);
+
+        assertThat(second.getEventNames())
+                .as("the run that resumes the session and completes it")
+                .containsSubsequence(CrawlerEvent.CRAWLER_RUN_BEGIN,
+                        CrawlerEvent.CRAWLER_SESSION_END,
+                        CrawlerEvent.CRAWLER_RUN_END)
+                .as("it is the same session, not a new one")
+                .doesNotContain(CrawlerEvent.CRAWLER_SESSION_BEGIN);
     }
 
     /**

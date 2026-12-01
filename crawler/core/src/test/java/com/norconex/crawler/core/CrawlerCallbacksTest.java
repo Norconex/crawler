@@ -42,7 +42,7 @@ class CrawlerCallbacksTest {
     void accept_nonCrawlerEvent_isIgnored() {
         List<String> received = new ArrayList<>();
         var callbacks = CrawlerCallbacks.builder()
-                .beforeSession(cfg -> received.add("before"))
+                .beforeRun(cfg -> received.add("before"))
                 .build();
 
         // Generic non-CrawlerEvent → should be ignored
@@ -55,15 +55,15 @@ class CrawlerCallbacksTest {
     }
 
     @Test
-    void accept_sessionBegin_invokesBeforeSession() {
+    void accept_runBegin_invokesBeforeRun() {
         List<CrawlerConfig> received = new ArrayList<>();
         var cfg = mockConfig();
         var callbacks = CrawlerCallbacks.builder()
-                .beforeSession(received::add)
+                .beforeRun(received::add)
                 .build();
 
         var event = CrawlerEvent.builder()
-                .name(CrawlerEvent.CRAWLER_SESSION_BEGIN)
+                .name(CrawlerEvent.CRAWLER_RUN_BEGIN)
                 .source(cfg)
                 .build();
         callbacks.accept(event);
@@ -72,19 +72,73 @@ class CrawlerCallbacksTest {
     }
 
     @Test
-    void accept_sessionEnd_invokesAfterSession() {
+    void accept_runEnd_invokesAfterRun() {
         List<CrawlerConfig> received = new ArrayList<>();
         var cfg = mockConfig();
+        var callbacks = CrawlerCallbacks.builder()
+                .afterRun(received::add)
+                .build();
+
+        callbacks.accept(CrawlerEvent.builder()
+                .name(CrawlerEvent.CRAWLER_RUN_END)
+                .source(cfg)
+                .build());
+
+        assertThat(received).containsExactly(cfg);
+    }
+
+    @Test
+    void accept_sessionBegin_invokesBeforeSession() {
+        List<CrawlerSession> received = new ArrayList<>();
+        var session = mock(CrawlerSession.class);
+        var callbacks = CrawlerCallbacks.builder()
+                .beforeSession(received::add)
+                .build();
+
+        callbacks.accept(CrawlerEvent.builder()
+                .name(CrawlerEvent.CRAWLER_SESSION_BEGIN)
+                .source(session)
+                .crawlSession(session)
+                .build());
+
+        assertThat(received).containsExactly(session);
+    }
+
+    @Test
+    void accept_sessionEnd_invokesAfterSession() {
+        List<CrawlerSession> received = new ArrayList<>();
+        var session = mock(CrawlerSession.class);
         var callbacks = CrawlerCallbacks.builder()
                 .afterSession(received::add)
                 .build();
 
         callbacks.accept(CrawlerEvent.builder()
                 .name(CrawlerEvent.CRAWLER_SESSION_END)
-                .source(cfg)
+                .source(session)
+                .crawlSession(session)
                 .build());
 
-        assertThat(received).containsExactly(cfg);
+        assertThat(received).containsExactly(session);
+    }
+
+    @Test
+    void accept_runEvents_doNotInvokeSessionCallbacks() {
+        List<String> received = new ArrayList<>();
+        var callbacks = CrawlerCallbacks.builder()
+                .beforeSession(s -> received.add("beforeSession"))
+                .afterSession(s -> received.add("afterSession"))
+                .build();
+
+        callbacks.accept(CrawlerEvent.builder()
+                .name(CrawlerEvent.CRAWLER_RUN_BEGIN)
+                .source(mockConfig())
+                .build());
+        callbacks.accept(CrawlerEvent.builder()
+                .name(CrawlerEvent.CRAWLER_RUN_END)
+                .source(mockConfig())
+                .build());
+
+        assertThat(received).isEmpty();
     }
 
     @Test
@@ -201,14 +255,15 @@ class CrawlerCallbacksTest {
         var cfg = mockConfig();
 
         assertThatNoException().isThrownBy(() -> {
-            callbacks.accept(CrawlerEvent.builder()
-                    .name(CrawlerEvent.CRAWLER_SESSION_BEGIN)
-                    .source(cfg)
-                    .build());
-            callbacks.accept(CrawlerEvent.builder()
-                    .name(CrawlerEvent.CRAWLER_SESSION_END)
-                    .source(cfg)
-                    .build());
+            for (var name : List.of(CrawlerEvent.CRAWLER_RUN_BEGIN,
+                    CrawlerEvent.CRAWLER_RUN_END,
+                    CrawlerEvent.CRAWLER_SESSION_BEGIN,
+                    CrawlerEvent.CRAWLER_SESSION_END)) {
+                callbacks.accept(CrawlerEvent.builder()
+                        .name(name)
+                        .source(cfg)
+                        .build());
+            }
         });
     }
 
@@ -216,7 +271,7 @@ class CrawlerCallbacksTest {
     void accept_unknownEventName_doesNothing() {
         List<String> received = new ArrayList<>();
         var callbacks = CrawlerCallbacks.builder()
-                .beforeSession(c -> received.add("session"))
+                .beforeRun(c -> received.add("run"))
                 .build();
 
         callbacks.accept(CrawlerEvent.builder()

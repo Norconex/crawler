@@ -27,6 +27,10 @@ class CrawlerEventTest {
 
     @Test
     void sessionConstantsExist() {
+        assertThat(CrawlerEvent.CRAWLER_RUN_BEGIN)
+                .isEqualTo("CRAWLER_RUN_BEGIN");
+        assertThat(CrawlerEvent.CRAWLER_RUN_END)
+                .isEqualTo("CRAWLER_RUN_END");
         assertThat(CrawlerEvent.CRAWLER_SESSION_BEGIN)
                 .isEqualTo("CRAWLER_SESSION_BEGIN");
         assertThat(CrawlerEvent.CRAWLER_SESSION_END)

@@ -34,11 +34,13 @@ import lombok.Getter;
  * The flow of execution for a crawl is as follow (callbacks are bold):
  * </p>
  * <ul>
- *   <li>Launch crawler.</li>
- *   <li>Invoke <b>beforeSession</b>.</li>
+ *   <li>Launch crawler (a run begins).</li>
+ *   <li>Invoke <b>beforeRun</b>.</li>
  *   <li>Initialize crawl session.</li>
  *   <li>For each command:
  *     <ul>
+ *       <li>For the crawl command, when it does not resume a stopped or
+ *           failed session: invoke <b>beforeSession</b>.</li>
  *       <li>Invoke <b>beforeCommand</b>.</li>
  *       <li>Execute command.</li>
  *       <li>For each document:
@@ -52,10 +54,19 @@ import lombok.Getter;
  *         </ul>
  *       </li>
  *       <li>Invoke <b>afterCommand</b></li>
+ *       <li>For the crawl command, when the session completed (it did not
+ *           stop or fail): invoke <b>afterSession</b>.</li>
  *     </ul>
  *   </li>
- *   <li>Invoke <b>afterSession</b></li>
+ *   <li>Invoke <b>afterRun</b> (the run ends).</li>
+ *   <li>Close crawl session.</li>
  * </ul>
+ * <p>
+ * A run is one launch of the crawler. A crawl session is a crawl from begin to
+ * finish, which can take several runs when it is stopped or fails and is
+ * resumed: its callbacks are invoked once for the whole session, not once per
+ * run.
+ * </p>
  */
 @Builder
 @Getter
@@ -80,15 +91,30 @@ public class CrawlerCallbacks implements EventListener<Event> {
     }
 
     /**
-     * Invoked before the crawl session gets initialized (which is also
-     * before any command gets executed). Modifying the
-     * CrawlerConfig is generally safe here.
+     * Invoked every time the crawler is launched, before the crawl session
+     * gets initialized (which is also before any command gets executed).
+     * Modifying the CrawlerConfig is generally safe here.
      */
-    Consumer<CrawlerConfig> beforeSession;
+    Consumer<CrawlerConfig> beforeRun;
     /**
-     * Invoked after a crawl session has been destroyed and resources closed.
+     * Invoked every time a launch of the crawler is over, just before the
+     * crawl session is closed (closing it releases the resources and the
+     * listeners, so nothing can be invoked after).
      */
-    Consumer<CrawlerConfig> afterSession;
+    Consumer<CrawlerConfig> afterRun;
+
+    /**
+     * Invoked when a new crawl session begins, just before the crawl command
+     * is executed. Not invoked when the run resumes a session that was
+     * stopped or that failed.
+     */
+    Consumer<CrawlerSession> beforeSession;
+    /**
+     * Invoked when a crawl session ends, just after the crawl command finished
+     * with the session completed. Not invoked when the run stops or fails,
+     * since a later run can resume the session.
+     */
+    Consumer<CrawlerSession> afterSession;
 
     /**
      * Invoked before a command is executed, after the session and crawl context
@@ -126,12 +152,18 @@ public class CrawlerCallbacks implements EventListener<Event> {
             return;
         }
         switch (ce.getName()) {
+            case CrawlerEvent.CRAWLER_RUN_BEGIN ->
+                    ifPresent(beforeRun,
+                            c -> c.accept((CrawlerConfig) ce.getSource()));
+            case CrawlerEvent.CRAWLER_RUN_END ->
+                    ifPresent(afterRun,
+                            c -> c.accept((CrawlerConfig) ce.getSource()));
             case CrawlerEvent.CRAWLER_SESSION_BEGIN ->
                     ifPresent(beforeSession,
-                            c -> c.accept((CrawlerConfig) ce.getSource()));
+                            c -> c.accept(ce.getCrawlSession()));
             case CrawlerEvent.CRAWLER_SESSION_END ->
                     ifPresent(afterSession,
-                            c -> c.accept((CrawlerConfig) ce.getSource()));
+                            c -> c.accept(ce.getCrawlSession()));
             case CrawlerEvent.CRAWLER_COMMAND_BEGIN ->
                     ifPresent(beforeCommand, c -> c.accept(
                             ce.getCrawlSession(), ce.getCommandClass()));
