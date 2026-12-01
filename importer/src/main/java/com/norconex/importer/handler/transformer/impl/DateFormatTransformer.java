@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Norconex Inc.
+/* Copyright 2014-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -93,8 +93,29 @@ public class DateFormatTransformer
     public boolean handle(DocHandlerContext docCtx) throws IOException {
         validateArguments();
 
-        var fromDates = docCtx.metadata().getStrings(
-                configuration.getFromField());
+        var matches = docCtx.metadata().matchKeys(
+                configuration.getFieldMatcher());
+        var allToDates = new ArrayList<String>();
+        for (var en : matches.entrySet()) {
+            var toDates = formatDates(en.getValue());
+            if (StringUtils.isBlank(configuration.getToField())) {
+                PropertySetter.REPLACE.apply(
+                        docCtx.metadata(), en.getKey(), toDates);
+            } else {
+                allToDates.addAll(toDates);
+            }
+        }
+        // All matching fields end up in the one target field, together.
+        if (StringUtils.isNotBlank(configuration.getToField())
+                && !matches.isEmpty()) {
+            PropertySetter.orAppend(configuration.getOnSet()).apply(
+                    docCtx.metadata(), configuration.getToField(), allToDates);
+        }
+        return true;
+
+    }
+
+    private List<String> formatDates(List<String> fromDates) {
         List<String> toDates = new ArrayList<>(fromDates.size());
         for (String fromDate : fromDates) {
             var toDate = formatDate(fromDate);
@@ -104,16 +125,7 @@ public class DateFormatTransformer
                 toDates.add(fromDate);
             }
         }
-
-        if (StringUtils.isBlank(configuration.getToField())) {
-            PropertySetter.REPLACE.apply(
-                    docCtx.metadata(), configuration.getFromField(), toDates);
-        } else {
-            PropertySetter.orAppend(configuration.getOnSet()).apply(
-                    docCtx.metadata(), configuration.getToField(), toDates);
-        }
-        return true;
-
+        return toDates;
     }
 
     private String formatDate(String fromDate) {
@@ -162,14 +174,9 @@ public class DateFormatTransformer
     }
 
     private void validateArguments() {
-        if (StringUtils.isBlank(configuration.getFromField())) {
+        if (!configuration.getFieldMatcher().isSet()) {
             throw new IllegalArgumentException(
-                    "\"fromField\" cannot be empty.");
-        }
-        if (StringUtils.isBlank(configuration.getFromField())
-                && StringUtils.isBlank(configuration.getToField())) {
-            throw new IllegalArgumentException(
-                    "One of \"fromField\" or \"toField\" is required.");
+                    "\"fieldMatcher\" cannot be empty.");
         }
     }
 

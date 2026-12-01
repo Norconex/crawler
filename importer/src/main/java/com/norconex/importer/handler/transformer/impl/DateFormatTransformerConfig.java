@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Norconex Inc.
+/* Copyright 2014-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -23,6 +23,7 @@ import java.util.Locale;
 
 import com.norconex.commons.lang.collection.CollectionUtil;
 import com.norconex.commons.lang.map.PropertySetter;
+import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.commons.lang.time.ZonedDateTimeParser;
 
 import lombok.Data;
@@ -38,8 +39,13 @@ import lombok.experimental.FieldNameConstants;
  * for <code>fromFormat</code> or <code>toFormat</code> when not specified
  * is EPOCH.</p>
  *
- * <p>When omitting the <code>toField</code>, the value will replace the one
- * in the same field.</p>
+ * <p>The field to read dates from, <code>fieldMatcher</code>, is a text matcher:
+ * a plain field name matches that field only, but it can also match several
+ * fields (by wildcard or regular expression, for instance).</p>
+ *
+ * <p>When omitting the <code>toField</code>, the dates of each matching field
+ * replace the ones in that same field. When specifying a <code>toField</code>,
+ * the dates of all matching fields are stored together in that one field.</p>
  *
  * <h2>Storing values in an existing field</h2>
  * <p>
@@ -79,7 +85,7 @@ import lombok.experimental.FieldNameConstants;
 @FieldNameConstants
 public class DateFormatTransformerConfig extends BaseDocHandlerConfig {
 
-    private String fromField;
+    private final TextMatcher fieldMatcher = new TextMatcher();
     private String toField;
     private final List<String> fromFormats = new ArrayList<>();
     private String toFormat;
@@ -107,6 +113,25 @@ public class DateFormatTransformerConfig extends BaseDocHandlerConfig {
      * Gets the source date formats to match.
      * @return source date formats
      */
+    /**
+     * Gets the matcher of the fields to read dates from.
+     * @return field matcher
+     */
+    public TextMatcher getFieldMatcher() {
+        return fieldMatcher;
+    }
+
+    /**
+     * Sets the matcher of the fields to read dates from.
+     * @param fieldMatcher field matcher
+     * @return this
+     */
+    public DateFormatTransformerConfig
+            setFieldMatcher(TextMatcher fieldMatcher) {
+        this.fieldMatcher.copyFrom(fieldMatcher);
+        return this;
+    }
+
     public List<String> getFromFormats() {
         return Collections.unmodifiableList(fromFormats);
     }
