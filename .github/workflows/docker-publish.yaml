@@ -63,9 +63,14 @@ env:
     amazoncloudsearch azurecognitivesearch apachekafka elasticsearch googlecloudsearch idol neo4j solr sql
 
 jobs:
-  publish:
-    name: ${{ matrix.image }}
-    runs-on: ubuntu-latest
+  # Each image is built once per platform, on a runner of that platform's own
+  # architecture, and pushed by digest. The `merge` job below then stitches the
+  # per-platform digests into one multi-arch tag. Building arm64 natively
+  # (instead of under QEMU emulation) avoids emulator crashes, such as the
+  # libc-bin post-install segfault seen with the Playwright image, and is faster.
+  build:
+    name: ${{ matrix.image }} (${{ matrix.arch }})
+    runs-on: ${{ matrix.runner }}
     # On the workflow_run (edge) path, only publish when the upstream CI/CD
     # succeeded. Release tag, schedule, and manual dispatch are unaffected.
     if: >-
@@ -74,21 +79,22 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        image: [crawler-fs, crawler-web, crawler-web-playwright]
+        arch: [amd64, arm64]
         include:
-          # 'description' is the Docker Hub short description (100 char max).
-          # The long overview lives in .github/docker/overview/<image>.md.
           - image: crawler-fs
             crawler_type: fs
             playwright: false
-            description: "Open-source file system crawler: collect, parse and commit local or remote files."
           - image: crawler-web
             crawler_type: web
             playwright: false
-            description: "Open-source web crawler: collect, parse and commit website content to your repository."
           - image: crawler-web-playwright
             crawler_type: web
             playwright: true
-            description: "Norconex Web Crawler with Playwright and Chromium bundled, as an alternative to WebDriver."
+          - arch: amd64
+            runner: ubuntu-latest
+          - arch: arm64
+            runner: ubuntu-24.04-arm
 
     steps:
       - name: Checkout
@@ -98,74 +104,20 @@ jobs:
           # than the default-branch tip. Falls back to the normal ref otherwise.
           ref: ${{ github.event.workflow_run.head_sha || github.ref }}
 
-      # Determine whether this is a release (DockerHub + GHCR) or edge (GHCR) build,
-      # and compute the Docker tags accordingly.
+      # Determine whether this is a release (DockerHub + GHCR) or edge (GHCR) build.
+      # The script is taken from the default branch's workflow checkout.
       - name: Resolve build context
         id: ctx
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          IS_TAG=$([[ "${GITHUB_REF}" == refs/tags/* ]] && echo true || echo false)
-          HAS_VERSION=$([[ -n "${{ inputs.version }}" ]] && echo true || echo false)
-          IS_SCHEDULE=$([[ "${{ github.event_name }}" == "schedule" ]] && echo true || echo false)
-
-          if [[ "$IS_TAG" == "true" ]] || [[ "$HAS_VERSION" == "true" ]]; then
-            VERSION="${{ inputs.version }}"
-            [[ -z "$VERSION" ]] && VERSION="${GITHUB_REF_NAME#v}"
-          elif [[ "$IS_SCHEDULE" == "true" ]]; then
-            # Scheduled rebuild: resolve the latest published stable release.
-            # The crawler code is unchanged; only base image layers (OS/JRE) are refreshed.
-            VERSION=$(gh release list \
-              --exclude-pre-releases --limit 1 \
-              --json tagName -q '.[0].tagName | ltrimstr("v")')
-            if [[ -z "$VERSION" ]]; then
-              # No final release exists yet (pre-releases are excluded above),
-              # so there is no stable image to refresh.
-              #
-              # Emit mode=skip and guard the later steps on it: a bare "exit 0"
-              # ends only THIS step, leaving the build/push step to run with an
-              # empty tag list and no build context — which is why every
-              # scheduled run failed before a first stable release existed.
-              echo "No stable release found; nothing to rebuild."
-              echo "mode=skip" >> $GITHUB_OUTPUT
-              exit 0
-            fi
-            echo "Scheduled rebuild targeting release v${VERSION}"
-          fi
-
-          if [[ -n "$VERSION" ]]; then
-            DOCKERHUB_IMG="norconex/${{ matrix.image }}"
-            GHCR_IMG="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}"
-            echo "mode=release" >> $GITHUB_OUTPUT
-            echo "version=${VERSION}" >> $GITHUB_OUTPUT
-
-            # The moving tags (latest, MAJOR, MAJOR.MINOR) are reserved for
-            # final releases. A pre-release (e.g. 4.0.0-beta, 4.0.0-rc1)
-            # publishes ONLY its exact version tag, so "docker pull
-            # norconex/crawler-web" keeps resolving to the newest stable
-            # build. The pre-release still goes through the full DockerHub
-            # publish path, so the release process is exercised end to end.
-            if [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-              MAJOR="${VERSION%%.*}"
-              MINOR="${VERSION%.*}"
-              echo "prerelease=false" >> $GITHUB_OUTPUT
-              echo "tags=${DOCKERHUB_IMG}:${VERSION},${DOCKERHUB_IMG}:${MINOR},${DOCKERHUB_IMG}:${MAJOR},${DOCKERHUB_IMG}:latest,${GHCR_IMG}:${VERSION},${GHCR_IMG}:${MINOR},${GHCR_IMG}:${MAJOR},${GHCR_IMG}:latest" >> $GITHUB_OUTPUT
-            else
-              echo "prerelease=true" >> $GITHUB_OUTPUT
-              echo "tags=${DOCKERHUB_IMG}:${VERSION},${GHCR_IMG}:${VERSION}" >> $GITHUB_OUTPUT
-            fi
-          else
-            IMG="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/${{ matrix.image }}"
-            echo "mode=edge" >> $GITHUB_OUTPUT
-            echo "version=edge" >> $GITHUB_OUTPUT
-            echo "tags=${IMG}:edge" >> $GITHUB_OUTPUT
-          fi
-
-      - name: Set up QEMU
-        uses: docker/setup-qemu-action@v4
+          IMAGE: ${{ matrix.image }}
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash .github/workflows/scripts/docker-resolve-context.sh
 
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v3
+
       - name: Log in to DockerHub
         if: steps.ctx.outputs.mode == 'release'
         uses: docker/login-action@v4
@@ -275,16 +227,19 @@ jobs:
             -DoutputDirectory="$PWD/target/docker-context/playwright-libs"
           test -f "target/docker-context/playwright-libs/playwright-${PW_VERSION}.jar"
 
-      # ── Build and push ──────────────────────────────────────────────────────
+      # ── Build and push by digest ────────────────────────────────────────────
+      # No tags here: the image is pushed untagged to each registry and tagged
+      # by the merge job once both platforms exist.
 
-      - name: Build and push
+      - name: Build and push by digest
+        id: build
         if: steps.ctx.outputs.mode != 'skip'
         uses: docker/build-push-action@v7
         with:
           context: target/docker-context
           file: .github/docker/Dockerfile.${{ matrix.image }}
-          push: true
-          tags: ${{ steps.ctx.outputs.tags }}
+          platforms: linux/${{ matrix.arch }}
+          outputs: type=image,"name=${{ steps.ctx.outputs.names }}",push-by-digest=true,name-canonical=true,push=true
           # The 'source' label links GHCR packages to this repository so they
           # appear on the repo's Packages section.
           labels: |
@@ -292,12 +247,116 @@ jobs:
             org.opencontainers.image.title=${{ matrix.image }}
             org.opencontainers.image.version=${{ steps.ctx.outputs.version }}
             org.opencontainers.image.licenses=Apache-2.0
-          platforms: linux/amd64,linux/arm64
-          # Cache scoped per image so matrix jobs don't share incompatible layers.
-          cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,mode=max,scope=${{ matrix.image }}
+          # Cache scoped per image and platform so jobs don't share incompatible layers.
+          cache-from: type=gha,scope=${{ matrix.image }}-${{ matrix.arch }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.image }}-${{ matrix.arch }}
           build-args: |
             VERSION=${{ steps.ctx.outputs.version }}
+
+      - name: Export digest
+        if: steps.ctx.outputs.mode != 'skip'
+        env:
+          DIGEST: ${{ steps.build.outputs.digest }}
+        run: |
+          mkdir -p "$RUNNER_TEMP/digests"
+          touch "$RUNNER_TEMP/digests/${DIGEST#sha256:}"
+
+      - name: Upload digest
+        if: steps.ctx.outputs.mode != 'skip'
+        uses: actions/upload-artifact@v4
+        with:
+          name: digests-${{ matrix.arch }}-${{ matrix.image }}
+          path: ${{ runner.temp }}/digests/*
+          if-no-files-found: error
+          retention-days: 1
+
+  # Creates the multi-arch tags from the per-platform digests, then syncs the
+  # Docker Hub page.
+  merge:
+    name: ${{ matrix.image }} (multi-arch tags)
+    runs-on: ubuntu-latest
+    needs: build
+    # `build` ran for every image/platform; only merge when it all succeeded.
+    if: >-
+      needs.build.result == 'success'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # 'description' is the Docker Hub short description (100 char max).
+          # The long overview lives in .github/docker/overview/<image>.md.
+          - image: crawler-fs
+            description: "Open-source file system crawler: collect, parse and commit local or remote files."
+          - image: crawler-web
+            description: "Open-source web crawler: collect, parse and commit website content to your repository."
+          - image: crawler-web-playwright
+            description: "Norconex Web Crawler with Playwright and Chromium bundled, as an alternative to WebDriver."
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha || github.ref }}
+
+      - name: Resolve build context
+        id: ctx
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          IMAGE: ${{ matrix.image }}
+          INPUT_VERSION: ${{ inputs.version }}
+          EVENT_NAME: ${{ github.event_name }}
+        run: bash .github/workflows/scripts/docker-resolve-context.sh
+
+      - name: Download digests
+        if: steps.ctx.outputs.mode != 'skip'
+        uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/digests
+          pattern: digests-*-${{ matrix.image }}
+          merge-multiple: true
+
+      - name: Set up Docker Buildx
+        if: steps.ctx.outputs.mode != 'skip'
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to DockerHub
+        if: steps.ctx.outputs.mode == 'release'
+        uses: docker/login-action@v4
+        with:
+          username: ${{ secrets.DOCKER_HUB_USERNAME }}
+          password: ${{ secrets.DOCKER_HUB_PASSWORD }}
+
+      - name: Log in to GHCR
+        if: steps.ctx.outputs.mode == 'edge' || steps.ctx.outputs.mode == 'release'
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Create multi-arch tags
+        if: steps.ctx.outputs.mode != 'skip'
+        env:
+          TAGS: ${{ steps.ctx.outputs.tags }}
+        working-directory: ${{ runner.temp }}/digests
+        run: |
+          # A tag can only reference digests pushed to its own registry, so
+          # group the sources by the repository part of each tag.
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          for TAG in "${TAG_LIST[@]}"; do
+            REPO="${TAG%:*}"
+            SOURCES=$(printf "${REPO}@sha256:%s " *)
+            echo "Tagging ${TAG}"
+            docker buildx imagetools create -t "${TAG}" ${SOURCES}
+          done
+
+      - name: Inspect result
+        if: steps.ctx.outputs.mode != 'skip'
+        env:
+          TAGS: ${{ steps.ctx.outputs.tags }}
+        run: |
+          IFS=',' read -ra TAG_LIST <<< "$TAGS"
+          docker buildx imagetools inspect "${TAG_LIST[0]}"
 
       # ── Docker Hub metadata ────────────────────────────────────────────────
       # The short description and overview are Docker Hub database fields, not
