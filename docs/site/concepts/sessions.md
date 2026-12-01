@@ -243,9 +243,23 @@ In a cluster, a run spans the nodes taking part in it: nodes joining a run
 already in progress share its `crawlRunId` rather than starting one of their own.
 
 :::note[A note on the API]
-The Java class `CrawlerSession` and the `CRAWLER_SESSION_BEGIN` /
-`CRAWLER_SESSION_END` events are scoped to a single **run**, not to a crawl
-session as defined on this page — they fire once per execution of the crawler.
-To follow the session across runs, read `crawlSessionId` from the run
-information.
+The Java class `CrawlerSession` lives for one **run**: it is the crawler's
+handle on the crawl session as seen from the current run. It gives access to
+what is scoped to the session (`getCrawlSessionId()`, `getSessionAttributes()`,
+`oncePerSession`) and to what is scoped to the run (`getCrawlRunId()`,
+`getCrawlRunAttributes()`, `oncePerRun`).
+
+The events follow the same terms:
+
+- `CRAWLER_RUN_BEGIN` and `CRAWLER_RUN_END` fire every time the crawler is
+  launched, for any command. The first fires before the crawl session is opened
+  (so the run and session identifiers are not known yet: read them from
+  `CRAWLER_COMMAND_BEGIN`), the second just before it is closed.
+- `CRAWLER_SESSION_BEGIN` fires only when a new crawl session begins, just
+  before the crawl starts. A run that resumes a stopped or failed session does
+  not fire it.
+- `CRAWLER_SESSION_END` fires only when the crawl session completes. A run that
+  stops or fails does not fire it, since a later run can resume the session.
+
+In a cluster, each node taking part fires these events.
 :::

@@ -28,6 +28,7 @@ import com.norconex.crawler.core.cmd.storeimport.StoreImportCommand;
 import com.norconex.crawler.core.event.CrawlerEvent;
 import com.norconex.crawler.core.session.CrawlerSession;
 import com.norconex.crawler.core.session.CrawlerSessionFactory;
+import com.norconex.crawler.core.session.CrawlerState;
 import com.norconex.crawler.core.util.ExceptionSwallower;
 import com.norconex.crawler.core.util.LogUtil;
 
@@ -109,45 +110,69 @@ public class Crawler {
         em.addListener(crawlDriver.callbacks());
 
         em.fire(CrawlerEvent.builder()
-                .name(CrawlerEvent.CRAWLER_SESSION_BEGIN)
+                .name(CrawlerEvent.CRAWLER_RUN_BEGIN)
                 .source(crawlConfig)
                 .build());
 
         withCrawlSession(sess -> {
-            for (int i = 0; i < commands.length; i++) {
-                var cmd = commands[i];
-                try {
-                    LOG.info("Executing command: {}",
-                            cmd.getClass().getSimpleName());
-                    sess.fire(CrawlerEvent.builder()
-                            .name(CrawlerEvent.CRAWLER_COMMAND_BEGIN)
-                            .crawlSession(sess)
-                            .commandClass(cmd.getClass())
-                            .source(cmd.getClass())
-                            .build());
-                    ExceptionSwallower
-                            .runWithInterruptClear(() -> cmd.execute(sess));
-                    // What the session worked out about itself when it
-                    // opened came from the history this command just erased.
-                    if (cmd instanceof CleanCommand
-                            && i < commands.length - 1) {
-                        sess.resolveRunInfoAfterClean();
-                    }
-                } finally {
-                    sess.fire(CrawlerEvent.builder()
-                            .name(CrawlerEvent.CRAWLER_COMMAND_END)
-                            .crawlSession(sess)
-                            .commandClass(cmd.getClass())
-                            .source(cmd.getClass())
-                            .build());
-                }
+            try {
+                runCommands(sess, commands);
+            } finally {
+                // Closing the session clears the listeners, so the run ends
+                // before it, however it went.
+                sess.fire(CrawlerEvent.builder()
+                        .name(CrawlerEvent.CRAWLER_RUN_END)
+                        .source(crawlConfig)
+                        .crawlSession(sess)
+                        .build());
             }
         });
+    }
 
-        em.fire(CrawlerEvent.builder()
-                .name(CrawlerEvent.CRAWLER_SESSION_END)
-                .source(crawlConfig)
-                .build());
+    private void runCommands(CrawlerSession sess, Command... commands) {
+        for (int i = 0; i < commands.length; i++) {
+            var cmd = commands[i];
+            // A crawl session is a crawl, from begin to finish: it begins
+            // with a crawl that is not the resuming of a stopped or failed
+            // one, which is known once the session is open (and, when it
+            // starts clean, once the clean command is done).
+            var crawling = cmd instanceof CrawlerCommand;
+            if (crawling && !sess.isResumed()) {
+                sess.fire(CrawlerEvent.CRAWLER_SESSION_BEGIN, sess);
+            }
+            try {
+                LOG.info("Executing command: {}",
+                        cmd.getClass().getSimpleName());
+                sess.fire(CrawlerEvent.builder()
+                        .name(CrawlerEvent.CRAWLER_COMMAND_BEGIN)
+                        .crawlSession(sess)
+                        .commandClass(cmd.getClass())
+                        .source(cmd.getClass())
+                        .build());
+                ExceptionSwallower
+                        .runWithInterruptClear(() -> cmd.execute(sess));
+                // What the session worked out about itself when it
+                // opened came from the history this command just erased.
+                if (cmd instanceof CleanCommand
+                        && i < commands.length - 1) {
+                    sess.resolveRunInfoAfterClean();
+                }
+            } finally {
+                sess.fire(CrawlerEvent.builder()
+                        .name(CrawlerEvent.CRAWLER_COMMAND_END)
+                        .crawlSession(sess)
+                        .commandClass(cmd.getClass())
+                        .source(cmd.getClass())
+                        .build());
+            }
+            // Only a completed crawl ends its session. A stopped or failed
+            // one leaves it to be resumed (and this is skipped when the
+            // command threw).
+            if (crawling
+                    && sess.getCrawlState() == CrawlerState.COMPLETED) {
+                sess.fire(CrawlerEvent.CRAWLER_SESSION_END, sess);
+            }
+        }
     }
 
     public void withCrawlSession(Consumer<CrawlerSession> c) {

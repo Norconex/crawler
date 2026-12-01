@@ -77,13 +77,38 @@ public class CrawlerEvent extends Event {
     public static final String CRAWLER_ERROR = "CRAWLER_ERROR";
 
     /**
-     * Fired just before a crawl session is initialized. The event source
-     * is the {@link com.norconex.crawler.core.CrawlerConfig}.
+     * Fired every time the crawler is launched, just before its crawl session
+     * is initialized: a run begins. This is before any run or session
+     * identifier exists (read them from the events that follow), which is what
+     * makes it the place to adjust the configuration. The event source is the
+     * {@link com.norconex.crawler.core.CrawlerConfig}. Fired by every node
+     * taking part, for any command.
+     */
+    public static final String CRAWLER_RUN_BEGIN = "CRAWLER_RUN_BEGIN";
+    /**
+     * Fired every time a launch of the crawler is over, just before its crawl
+     * session is closed (closing it releases the resources and the listeners):
+     * a run ends, however it ended. The event source is the
+     * {@link com.norconex.crawler.core.CrawlerConfig}, and the crawl session
+     * is set on the event. Fired by every node taking part, for any command.
+     */
+    public static final String CRAWLER_RUN_END = "CRAWLER_RUN_END";
+
+    /**
+     * Fired when a new crawl session begins: just before the crawl command
+     * starts, if this run is not resuming a session that was stopped or that
+     * failed. A crawl session is a crawl from begin to finish, so a run that
+     * resumes one does not fire it again. The event source is the
+     * {@link com.norconex.crawler.core.session.CrawlerSession}, which is also
+     * set on the event. Fired by every node taking part.
      */
     public static final String CRAWLER_SESSION_BEGIN = "CRAWLER_SESSION_BEGIN";
     /**
-     * Fired just after a crawl session has been closed. The event source
-     * is the {@link com.norconex.crawler.core.CrawlerConfig}.
+     * Fired when a crawl session ends: just after the crawl command finished
+     * with the session completed. A run that stops, or that fails, does not
+     * end the session since a later run can resume it. The event source is the
+     * {@link com.norconex.crawler.core.session.CrawlerSession}, which is also
+     * set on the event. Fired by every node taking part.
      */
     public static final String CRAWLER_SESSION_END = "CRAWLER_SESSION_END";
 
