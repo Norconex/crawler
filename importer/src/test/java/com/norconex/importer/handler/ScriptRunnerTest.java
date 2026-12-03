@@ -95,6 +95,31 @@ class ScriptRunnerTest {
     }
 
     @Test
+    void testSandboxedScriptCannotGetAFileOrAClassOutOfItsFields() {
+        // Properties can turn a value into a file or a class
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("metadata.setString('p', '/tmp/x');"
+                        + "returnValue = metadata.getFile('p').exists();",
+                        1000));
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("metadata.setString('c', 'java.lang.Runtime');"
+                        + "returnValue = metadata.getClass('c');", 1000));
+    }
+
+    @Test
+    void testSandboxedScriptCanReadListsOfValues()
+            throws DocHandlerException {
+        var metadata = new Properties();
+        metadata.add("tag", "a", "b", "c");
+        var runner = new ScriptRunner<>(JAVASCRIPT_ENGINE,
+                "returnValue = metadata.getStrings('tag').size() + ':'"
+                        + " + metadata.getStrings('tag').get(1);",
+                true, 1000);
+        assertThat(runner.eval(b -> b.put("metadata", metadata)))
+                .isEqualTo("3:b");
+    }
+
+    @Test
     void testUnsandboxedScriptCanStillLookUpJavaClasses()
             throws DocHandlerException {
         var runner = new ScriptRunner<>(JAVASCRIPT_ENGINE,

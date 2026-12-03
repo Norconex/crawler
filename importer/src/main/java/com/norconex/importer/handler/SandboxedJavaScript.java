@@ -14,10 +14,10 @@
  */
 package com.norconex.importer.handler;
 
-import java.lang.reflect.Constructor;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import java.lang.reflect.Proxy;
+import java.util.Collection;
+import java.util.List;
+import java.util.Set;
+import java.util.regex.Pattern;
 
 import javax.script.ScriptEngine;
 
@@ -29,6 +29,7 @@ import org.graalvm.polyglot.PolyglotException;
 import org.graalvm.polyglot.ResourceLimits;
 import org.graalvm.polyglot.io.IOAccess;
 
+import com.norconex.commons.lang.map.Properties;
 import com.oracle.truffle.js.scriptengine.GraalJSScriptEngine;
 
 /**
@@ -43,32 +44,26 @@ import com.oracle.truffle.js.scriptengine.GraalJSScriptEngine;
  */
 final class SandboxedJavaScript {
 
+    /**
+     * The methods of {@link Properties} a script may call: the ones that read
+     * and write values. Not among them: the ones that hand out a file or a
+     * class.
+     */
+    private static final Pattern PROPERTIES_METHODS = Pattern.compile(
+            "get|add|set|put|remove|containsKey|isEmpty|size|clear|keySet"
+                    + "|(get|set|add)(String|Int|Long|Double|Float|Boolean)s?");
+    /** What may be done with the lists and sets those methods return. */
+    private static final Set<String> COLLECTION_METHODS =
+            Set.of("size", "isEmpty", "contains", "get", "indexOf");
+
     private SandboxedJavaScript() {
     }
 
     static ScriptEngine create(long maxStatements) {
-        // Objects handed to the script (the document's fields and text) keep
-        // their public methods, but the classes below, which are the doors
-        // out of the sandbox, cannot be reached through them.
-        var hostAccess = HostAccess.newBuilder(HostAccess.ALL)
-                .denyAccess(Class.class)
-                .denyAccess(ClassLoader.class, true)
-                .denyAccess(Runtime.class)
-                .denyAccess(System.class)
-                .denyAccess(Thread.class, true)
-                .denyAccess(Process.class, true)
-                .denyAccess(ProcessBuilder.class)
-                .denyAccess(Method.class)
-                .denyAccess(Field.class)
-                .denyAccess(Constructor.class)
-                .denyAccess(Proxy.class, true)
-                .denyAccess(java.lang.invoke.MethodHandle.class, true)
-                .denyAccess(java.lang.invoke.MethodHandles.class, true)
-                .build();
         System.setProperty("polyglot.engine.WarnInterpreterOnly", "false");
         var builder = Context.newBuilder("js")
                 .allowAllAccess(false)
-                .allowHostAccess(hostAccess)
+                .allowHostAccess(hostAccess())
                 .allowHostClassLookup(name -> false)
                 .allowHostClassLoading(false)
                 .allowIO(IOAccess.NONE)
@@ -84,6 +79,34 @@ final class SandboxedJavaScript {
                     .build());
         }
         return GraalJSScriptEngine.create(null, builder);
+    }
+
+    /**
+     * Of the objects a script is given (text, numbers, and the document fields
+     * as {@link Properties}), it may use only what reads and writes values.
+     * Everything else, such as a method that returns a file or a class, or
+     * a class's own reflection methods, is out of reach.
+     */
+    private static HostAccess hostAccess() {
+        var builder = HostAccess.newBuilder()
+                .allowAccessInheritance(true)
+                .allowListAccess(true)
+                .allowIterableAccess(true)
+                .allowIteratorAccess(true);
+        for (var m : Properties.class.getMethods()) {
+            if (m.getDeclaringClass() != Object.class
+                    && PROPERTIES_METHODS.matcher(m.getName()).matches()) {
+                builder.allowAccess(m);
+            }
+        }
+        for (var type : List.of(Collection.class, List.class)) {
+            for (var m : type.getMethods()) {
+                if (COLLECTION_METHODS.contains(m.getName())) {
+                    builder.allowAccess(m);
+                }
+            }
+        }
+        return builder.build();
     }
 
     /** Gives each evaluation its full allowance of statements again. */
