@@ -89,8 +89,9 @@ handler:
 
 A sandboxed script:
 
-- only has the objects it is given (`content`, `metadata`, ...), with their
-  public methods;
+- only has the objects it is given (`content`, `metadata`, ...), and of the
+  fields, only the methods that read and write values (`getString`, `set`,
+  `add`, ...), not the ones that hand out a file or a class;
 - cannot look up Java classes (`Java.type(...)`), nor reach them through the
   objects it is given;
 - cannot read or write files, use the network, start programs, read

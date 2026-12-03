@@ -50,8 +50,8 @@ final class SandboxedJavaScript {
      * class.
      */
     private static final Pattern PROPERTIES_METHODS = Pattern.compile(
-            "get|add|set|put|remove|containsKey|isEmpty|size|clear|keySet"
-                    + "|(get|set|add)(String|Int|Long|Double|Float|Boolean)s?");
+            "get|set|add|setList|addList|put|remove|containsKey|isEmpty|size|clear|keySet"
+                    + "|get(String|Integer|Long|Double|Float|BigDecimal|Boolean)s?");
     /** What may be done with the lists and sets those methods return. */
     private static final Set<String> COLLECTION_METHODS =
             Set.of("size", "isEmpty", "contains", "get", "indexOf");
@@ -95,7 +95,10 @@ final class SandboxedJavaScript {
                 .allowIteratorAccess(true);
         for (var m : Properties.class.getMethods()) {
             if (m.getDeclaringClass() != Object.class
-                    && PROPERTIES_METHODS.matcher(m.getName()).matches()) {
+                    && PROPERTIES_METHODS.matcher(m.getName()).matches()
+                    // not the one that converts a value to any class it is given
+                    && !("get".equals(m.getName())
+                            && m.getParameterCount() != 1)) {
                 builder.allowAccess(m);
             }
         }
