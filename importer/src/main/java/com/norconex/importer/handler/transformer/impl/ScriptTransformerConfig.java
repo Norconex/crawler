@@ -1,4 +1,4 @@
-/* Copyright 2015-2024 Norconex Inc.
+/* Copyright 2015-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -76,6 +76,26 @@ public class ScriptTransformerConfig extends BaseDocHandlerConfig
 
     private String engineName;
     private String script;
+
+    /**
+     * Whether to run the script in a sandbox, where it only has the objects
+     * it is given and no access to Java classes, files, network, processes or
+     * threads. Only JavaScript can be sandboxed. Default is
+     * <code>false</code>. See {@link ScriptRunner}.
+     * @param sandboxed <code>true</code> to run the script in a sandbox
+     * @return <code>true</code> if the script runs in a sandbox
+     */
+    private boolean sandboxed;
+
+    /**
+     * When sandboxed, the most statements the script may run for one
+     * evaluation before it is stopped, which ends endless loops.
+     * 0 means no limit. Default is
+     * {@link ScriptRunner#DEFAULT_MAX_STATEMENTS}.
+     * @param maxStatements most statements one evaluation may run
+     * @return most statements one evaluation may run
+     */
+    private long maxStatements = ScriptRunner.DEFAULT_MAX_STATEMENTS;
 
     /**
      * Gets source field matcher for fields on which to execute a script.

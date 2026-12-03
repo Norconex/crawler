@@ -1,4 +1,4 @@
-/* Copyright 2015-2024 Norconex Inc.
+/* Copyright 2015-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -104,7 +104,9 @@ public class ScriptTransformer
         if (scriptRunner == null) {
             scriptRunner = new ScriptRunner<>(
                     configuration.getEngineName(),
-                    configuration.getScript());
+                    configuration.getScript(),
+                    configuration.isSandboxed(),
+                    configuration.getMaxStatements());
         }
         return scriptRunner;
     }

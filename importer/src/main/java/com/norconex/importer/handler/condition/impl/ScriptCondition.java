@@ -141,8 +141,11 @@ public class ScriptCondition
                                 + ScriptRunner.JAVASCRIPT_ENGINE);
                 engineName = ScriptRunner.JAVASCRIPT_ENGINE;
             }
-            scriptRunner =
-                    new ScriptRunner<>(engineName, configuration.getScript());
+            scriptRunner = new ScriptRunner<>(
+                    engineName,
+                    configuration.getScript(),
+                    configuration.isSandboxed(),
+                    configuration.getMaxStatements());
         }
         return scriptRunner;
     }
