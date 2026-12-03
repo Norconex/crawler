@@ -19,6 +19,7 @@ Understanding these ideas will help you configure and extend the crawler effecti
 | [Configuration Semantics](./configuration-semantics.md)     | Defaults, null/empty behavior, variables, and fragments  |
 | [Document Processing](./document-processing.md)             | The Import module: parsing, enrichment, metadata         |
 | [Extending the Crawler](./extending.md)                     | Custom components, SPI, event listeners                  |
+| [Scripting Languages](./scripting-languages.md)             | Languages for scripts, adding one, running in a sandbox  |
 
 ## The big picture
 

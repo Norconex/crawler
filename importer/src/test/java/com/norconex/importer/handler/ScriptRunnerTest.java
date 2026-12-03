@@ -14,12 +14,15 @@
  */
 package com.norconex.importer.handler;
 
+import static com.norconex.importer.handler.ScriptRunner.JAVASCRIPT_ENGINE;
 import static com.norconex.importer.handler.ScriptRunner.VELOCITY_ENGINE;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+
+import com.norconex.commons.lang.map.Properties;
 
 @Timeout(30)
 class ScriptRunnerTest {
@@ -42,5 +45,84 @@ class ScriptRunnerTest {
     void testInvalidEngine() {
         assertThatExceptionOfType(IllegalArgumentException.class)
                 .isThrownBy(() -> new ScriptRunner<>("badone", ""));
+    }
+
+    // Sandbox
+
+    private static Object sandboxed(String script, long max)
+            throws DocHandlerException {
+        return new ScriptRunner<>(JAVASCRIPT_ENGINE, script, true, max)
+                .eval(b -> {
+                    b.put("content", "Hello");
+                    b.put("metadata", new Properties());
+                });
+    }
+
+    @Test
+    void testSandboxedScriptWorksWithItsObjects() throws DocHandlerException {
+        var metadata = new Properties();
+        metadata.add("title", "A title");
+        var runner = new ScriptRunner<>(JAVASCRIPT_ENGINE,
+                "metadata.add('seen', content.toUpperCase());"
+                        + "returnValue = content + ' ' + metadata.getString('title');",
+                true, 1000);
+        var result = runner.eval(b -> {
+            b.put("content", "hi");
+            b.put("metadata", metadata);
+        });
+        assertThat(result).isEqualTo("hi A title");
+        assertThat(metadata.getString("seen")).isEqualTo("HI");
+    }
+
+    @Test
+    void testSandboxedScriptCannotLookUpJavaClasses() {
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("returnValue = Java.type('java.io.File')"
+                        + ".listRoots().length;", 1000));
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("returnValue = Packages.java.lang.System"
+                        + ".getProperty('user.home');", 1000));
+    }
+
+    @Test
+    void testSandboxedScriptCannotReachClassesThroughItsObjects() {
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("returnValue = content.getClass()"
+                        + ".forName('java.lang.Runtime');", 1000));
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> sandboxed("returnValue = metadata.getClass()"
+                        + ".getClassLoader();", 1000));
+    }
+
+    @Test
+    void testUnsandboxedScriptCanStillLookUpJavaClasses()
+            throws DocHandlerException {
+        var runner = new ScriptRunner<>(JAVASCRIPT_ENGINE,
+                "returnValue = Java.type('java.io.File').separator.length;");
+        assertThat(runner.eval(null)).isNotNull();
+    }
+
+    @Test
+    void testSandboxedEndlessLoopIsStoppedAndRunnerKeepsWorking()
+            throws DocHandlerException {
+        var runner = new ScriptRunner<>(JAVASCRIPT_ENGINE,
+                "if (content == 'loop') { while (true) { var x = 1; } }"
+                        + "returnValue = 'done';",
+                true, 100_000);
+        assertThatExceptionOfType(DocHandlerException.class).isThrownBy(
+                () -> runner.eval(b -> b.put("content", "loop")))
+                .withMessageContaining("statements");
+        // The next document is not affected
+        assertThat(runner.eval(b -> b.put("content", "ok")))
+                .isEqualTo("done");
+        assertThat(runner.eval(b -> b.put("content", "ok")))
+                .isEqualTo("done");
+    }
+
+    @Test
+    void testOnlyJavaScriptCanBeSandboxed() {
+        assertThatExceptionOfType(IllegalArgumentException.class)
+                .isThrownBy(() -> new ScriptRunner<>(
+                        VELOCITY_ENGINE, "#set($a = 1)", true, 0));
     }
 }

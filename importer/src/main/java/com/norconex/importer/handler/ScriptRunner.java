@@ -137,6 +137,20 @@ import lombok.extern.slf4j.Slf4j;
  * <code>\${myvar}</code>).
  * </p>
  *
+ * <h2>Running in a Sandbox</h2>
+ * <p>
+ * By default, a script can do anything the crawler can do: look up and call
+ * any Java class, read and write files, open connections, start programs.
+ * JavaScript scripts can instead be run in a sandbox, where they only have
+ * the objects they are given (such as <code>content</code> and
+ * <code>metadata</code>), and no access to Java classes, files, network,
+ * processes, environment variables or threads. A sandboxed script is also
+ * stopped when it runs more than a maximum number of statements in one
+ * evaluation, which ends endless loops. The memory a script uses is not
+ * limited. A script that fails this way fails its document, and the next
+ * document runs as usual.
+ * </p>
+ *
  * <h2>Adding Additional Scripting Languages</h2>
  * <p>
  * You can add support for your favorite scripting language, as long as
@@ -145,10 +159,25 @@ import lombok.extern.slf4j.Slf4j;
  * specification.
  * </p>
  * <p>
- * Several third-party script engines already exist to support additional
- * languages such as Groovy, JRuby, Scala, etc. Refer to
- * appropriate third-party documentation about these languages to find
- * out how to use them.
+ * Engines are discovered with the Java service provider mechanism: put the
+ * engine jar on the classpath (for the crawler, in its <code>lib</code>
+ * folder), and name the language in the configuration
+ * <code>engineName</code> using any of the names the engine declares. The
+ * log lists the names of all detected engines when a name does not match.
+ * Engines for languages such as Groovy, JRuby or Scala exist and work this
+ * way. Refer to their documentation to find out how to use them.
+ * </p>
+ * <p>
+ * Some languages, such as Python with GraalPy, have no JSR 223 engine of their
+ * own but can be wrapped in a small one. Implement
+ * <code>javax.script.ScriptEngineFactory</code> and
+ * <code>javax.script.ScriptEngine</code> around the language API, and list
+ * the factory class name in a file named
+ * <code>META-INF/services/javax.script.ScriptEngineFactory</code>
+ * in your jar. Bound variables (<code>content</code>, <code>metadata</code>,
+ * etc.) are given to your engine as bindings; set them in the language
+ * own scope before evaluating the script. The importer reads the result back
+ * with <code>get("returnValue")</code> on the engine.
  * </p><p>
  * <b>Note:</b> While using a scripting language can be very convenient, it
  * can make your setup harder to maintain by requiring programming knowledge
@@ -171,6 +200,12 @@ public class ScriptRunner<T> {
 
     public static final String RETURN_VALUE_VAR_NAME = "returnValue";
 
+    /**
+     * The most statements a sandboxed script may run in one evaluation, unless
+     * told otherwise.
+     */
+    public static final long DEFAULT_MAX_STATEMENTS = 10_000_000L;
+
     public static final String JAVASCRIPT_ENGINE = "JavaScript";
     public static final String LUA_ENGINE = "lua";
     public static final String VELOCITY_ENGINE = "velocity";
@@ -180,33 +215,71 @@ public class ScriptRunner<T> {
     @Getter
     private final String script;
 
+    /**
+     * Whether the script runs in a sandbox (see class documentation).
+     */
+    @Getter
+    private final boolean sandboxed;
+    /**
+     * When sandboxed, the most statements one evaluation may run (0 for no
+     * limit).
+     */
+    @Getter
+    private final long maxStatements;
+
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private final ScriptEngine engine;
+    private ScriptEngine engine;
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private final CompiledScript compiledScript;
+    private CompiledScript compiledScript;
 
     public ScriptRunner(
             @NonNull String engineName,
             @NonNull String script) {
-        this(createEngine(engineName), engineName, script);
+        this(engineName, script, false, 0);
+    }
+
+    /**
+     * Creates a runner, optionally sandboxed.
+     * @param engineName name of the scripting engine
+     * @param script the script
+     * @param sandboxed whether to run the script in a sandbox: only
+     *      JavaScript can be sandboxed
+     * @param maxStatements when sandboxed, the most statements one
+     *      evaluation may run before it is stopped, or 0 for no limit
+     */
+    public ScriptRunner(
+            @NonNull String engineName,
+            @NonNull String script,
+            boolean sandboxed,
+            long maxStatements) {
+        this(createEngine(engineName, sandboxed, maxStatements),
+                engineName, script, sandboxed, maxStatements);
     }
 
     private ScriptRunner(
-            ScriptEngine engine, String engineName, String script) {
+            ScriptEngine engine, String engineName, String script,
+            boolean sandboxed, long maxStatements) {
         this.engine = engine;
         this.engineName = engineName;
         this.script = script;
+        this.sandboxed = sandboxed;
+        this.maxStatements = maxStatements;
         compiledScript = compileScript(engine, script);
     }
 
     public ScriptRunner<T> withScript(String script) {
-        return new ScriptRunner<>(engine, engineName, script);
+        return new ScriptRunner<>(
+                engine, engineName, script, sandboxed, maxStatements);
     }
 
     @SuppressWarnings("unchecked")
-    public T eval(Consumer<Bindings> binder) throws DocHandlerException {
+    public synchronized T eval(Consumer<Bindings> binder)
+            throws DocHandlerException {
+        if (sandboxed) {
+            SandboxedJavaScript.resetLimits(engine);
+        }
         var bindings = engine.getBindings(ScriptContext.ENGINE_SCOPE);
         if (binder != null) {
             binder.accept(bindings);
@@ -231,11 +304,30 @@ public class ScriptRunner<T> {
 
             return (T) returnValue;
         } catch (ScriptException e) {
+            if (sandboxed && SandboxedJavaScript.isOutOfResources(e)) {
+                // The engine does not survive that. Start another one so the
+                // next document is not affected.
+                engine = createEngine(engineName, true, maxStatements);
+                compiledScript = compileScript(engine, script);
+                throw new DocHandlerException(
+                        "Script stopped: it ran more statements than the "
+                                + maxStatements + " it is allowed.",
+                        e);
+            }
             throw new DocHandlerException("Script execution error.", e);
         }
     }
 
-    private static ScriptEngine createEngine(String engineName) {
+    private static ScriptEngine createEngine(
+            String engineName, boolean sandboxed, long maxStatements) {
+        if (sandboxed) {
+            if (!JAVASCRIPT_ENGINE.equalsIgnoreCase(engineName)) {
+                throw new IllegalArgumentException(
+                        "Only JavaScript can run in a sandbox, not \""
+                                + engineName + "\".");
+            }
+            return SandboxedJavaScript.create(maxStatements);
+        }
         ScriptEngine engine;
         if (JAVASCRIPT_ENGINE.equalsIgnoreCase(engineName)) {
             System.setProperty("polyglot.engine.WarnInterpreterOnly", "false");

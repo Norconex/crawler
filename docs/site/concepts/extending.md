@@ -309,6 +309,7 @@ classpath JAR that carries no index. Directories are still scanned.
 
 ## Resources
 
+- [Scripting Languages](./scripting-languages.md) — adding a language for `ScriptTransformer` and `ScriptCondition`
 - [Reference](/docs/reference/) — all built-in extension points with examples
 - [GitHub: Norconex/crawler](https://github.com/Norconex/crawler) — source code and
   existing implementations to use as a reference
