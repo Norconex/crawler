@@ -221,8 +221,11 @@ def awaitQualityGate = { String moduleKey, String moduleDir, long timeout ->
         }
 
         if (ceStatus in ["FAILED", "CANCELED"]) {
+            // Why the server gave up, when it says: a failed task is otherwise only a link to a page that needs a sign-in.
+            def why = [ceTask.errorType, ceTask.errorMessage].findAll { it }.join(": ")
             throw new IllegalStateException(
                 "[Sonar] Compute Engine task ${ceStatus} for ${moduleKey}" +
+                (why ? " (${why})" : "") +
                 (dashboardUrl ? " — ${dashboardUrl}" : ""))
         }
         if (System.nanoTime() >= deadline) {
