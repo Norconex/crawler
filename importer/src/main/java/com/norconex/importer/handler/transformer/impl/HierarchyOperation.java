@@ -1,4 +1,4 @@
-/* Copyright 2023-2024 Norconex Inc.
+/* Copyright 2023-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -15,6 +15,7 @@
 package com.norconex.importer.handler.transformer.impl;
 
 import com.norconex.commons.lang.map.PropertySetter;
+import com.norconex.commons.lang.text.TextMatcher;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -23,7 +24,7 @@ import lombok.experimental.Accessors;
 @Accessors(chain = true)
 public class HierarchyOperation {
 
-    private String fromField;
+    private final TextMatcher fieldMatcher = new TextMatcher();
     private String toField;
     private String fromSeparator;
     private String toSeparator;
@@ -35,4 +36,24 @@ public class HierarchyOperation {
     private PropertySetter onSet;
     private boolean keepEmptySegments;
     private boolean regex;
+
+    /**
+     * Gets the matcher of the fields whose values are read as hierarchy
+     * paths.
+     * @return field matcher
+     */
+    public TextMatcher getFieldMatcher() {
+        return fieldMatcher;
+    }
+
+    /**
+     * Sets the matcher of the fields whose values are read as hierarchy
+     * paths.
+     * @param fieldMatcher field matcher
+     * @return this instance
+     */
+    public HierarchyOperation setFieldMatcher(TextMatcher fieldMatcher) {
+        this.fieldMatcher.copyFrom(fieldMatcher);
+        return this;
+    }
 }

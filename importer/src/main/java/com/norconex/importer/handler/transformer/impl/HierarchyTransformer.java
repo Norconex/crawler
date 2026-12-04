@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Norconex Inc.
+/* Copyright 2014-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -46,9 +46,11 @@ import lombok.EqualsAndHashCode;
  *   /vegetable/potato/sweet
  * </pre>
  * <p>
- * If no target field is specified (<code>toField</code>) the
- * source field (<code>fromField</code>) will be used to store the resulting
- * values. The same applies to the source and target hierarchy separators
+ * The fields to read are the ones the <code>fieldMatcher</code> matches. If
+ * no target field is specified (<code>toField</code>), each field gets
+ * the levels of its own values back, in place. With a target field, the levels
+ * of all the matching fields are stored there together. The same applies to the
+ * source and target hierarchy separators
  * (<code>fromSeparator</code> and <code>toSeparator</code>).
  * </p>
  * <p>
@@ -94,8 +96,30 @@ public class HierarchyTransformer
             delim = Pattern.compile(Pattern.quote(op.getFromSeparator()));
         }
 
+        // Taken before anything is written, since a field may be written back
+        // in place.
+        var matched = metadata.matchKeys(op.getFieldMatcher());
+        List<String> all = new ArrayList<>();
+        for (var en : matched.entrySet()) {
+            var paths = pathsOf(en.getValue(), delim, op);
+            if (StringUtils.isBlank(op.getToField())) {
+                // overwrite source field
+                PropertySetter.REPLACE.apply(metadata, en.getKey(), paths);
+            } else {
+                all.addAll(paths);
+            }
+        }
+        if (StringUtils.isNotBlank(op.getToField()) && !matched.isEmpty()) {
+            // set on target field, once, with the levels of every field
+            PropertySetter.orAppend(op.getOnSet()).apply(
+                    metadata, op.getToField(), all);
+        }
+    }
+
+    private List<String> pathsOf(
+            List<String> values, Pattern delim, HierarchyOperation op) {
         List<String> paths = new ArrayList<>();
-        for (String value : metadata.getStrings(op.getFromField())) {
+        for (String value : values) {
             if (value == null) {
                 continue;
             }
@@ -155,15 +179,7 @@ public class HierarchyTransformer
                 }
             }
         }
-
-        if (StringUtils.isNotBlank(op.getToField())) {
-            // set on target field
-            PropertySetter.orAppend(op.getOnSet()).apply(
-                    metadata, op.getToField(), paths);
-        } else {
-            // overwrite source field
-            PropertySetter.REPLACE.apply(metadata, op.getFromField(), paths);
-        }
+        return paths;
     }
 
     @EqualsAndHashCode

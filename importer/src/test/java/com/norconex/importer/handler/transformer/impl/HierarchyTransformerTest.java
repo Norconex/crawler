@@ -29,6 +29,7 @@ import org.junit.jupiter.api.Timeout;
 import com.norconex.commons.lang.bean.BeanMapper;
 import com.norconex.commons.lang.map.Properties;
 import com.norconex.commons.lang.map.PropertySetter;
+import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.importer.TestUtil;
 import com.norconex.importer.handler.parser.ParseState;
 
@@ -42,18 +43,21 @@ class HierarchyTransformerTest {
         t.getConfiguration().setOperations(
                 List.of(
                         new HierarchyOperation()
-                                .setFromField("fromField1")
+                                .setFieldMatcher(
+                                        TextMatcher.basic("fromField1"))
                                 .setToField("toField1")
                                 .setFromSeparator("fromSep1")
                                 .setToSeparator("toSep1"),
                         new HierarchyOperation()
-                                .setFromField("fromField2")
+                                .setFieldMatcher(
+                                        TextMatcher.basic("fromField2"))
                                 .setFromSeparator("fromSep2"),
                         new HierarchyOperation()
                                 .setToField("toField3")
                                 .setToSeparator("toSep3"),
                         new HierarchyOperation()
-                                .setFromField("fromField4")
+                                .setFieldMatcher(
+                                        TextMatcher.basic("fromField4"))
                                 .setToField("toField4")
                                 .setFromSeparator("fromSep4")
                                 .setToSeparator("toSep4")
@@ -238,7 +242,8 @@ class HierarchyTransformerTest {
         t.getConfiguration().setOperations(
                 List.of(
                         new HierarchyOperation()
-                                .setFromField("sourceField")
+                                .setFieldMatcher(
+                                        TextMatcher.basic("sourceField"))
                                 .setToField("targetField")
                                 .setFromSeparator(fromSep)
                                 .setToSeparator(toSep)));
@@ -257,5 +262,82 @@ class HierarchyTransformerTest {
         return meta;
     }
 
-    //TODO test regex separator
+    @Test
+    void testFieldMatcherSelectsSeveralFields() throws IOException {
+        var meta = new Properties();
+        meta.set("path1", "/a/b");
+        meta.set("path2", "/c/d");
+        meta.set("other", "/x/y");
+        var t = new HierarchyTransformer();
+        t.getConfiguration().setOperations(List.of(
+                new HierarchyOperation()
+                        .setFieldMatcher(TextMatcher.regex("path\\d"))
+                        .setToField("levels")
+                        .setFromSeparator("/")
+                        .setOnSet(PropertySetter.REPLACE)));
+        t.handle(TestUtil.newHandlerContext(
+                "blah", new NullInputStream(0), meta, ParseState.PRE));
+
+        // The levels of every matching field, together, in the one target
+        // field (replacing, so the second field does not undo the first).
+        Assertions.assertArrayEquals(
+                new String[] { "/a", "/a/b", "/c", "/c/d" },
+                meta.getStrings("levels").toArray(new String[] {}));
+        // Fields read are left as they were; others are not touched.
+        Assertions.assertEquals("/a/b", meta.getString("path1"));
+        Assertions.assertFalse(meta.containsKey("x"));
+        Assertions.assertEquals("/x/y", meta.getString("other"));
+    }
+
+    @Test
+    void testNoTargetFieldWritesEachFieldBackInPlace() throws IOException {
+        var meta = new Properties();
+        meta.set("path1", "/a/b");
+        meta.set("path2", "/c/d");
+        var t = new HierarchyTransformer();
+        t.getConfiguration().setOperations(List.of(
+                new HierarchyOperation()
+                        .setFieldMatcher(TextMatcher.wildcard("path*"))
+                        .setFromSeparator("/")));
+        t.handle(TestUtil.newHandlerContext(
+                "blah", new NullInputStream(0), meta, ParseState.PRE));
+
+        Assertions.assertEquals(
+                List.of("/a", "/a/b"), meta.getStrings("path1"));
+        Assertions.assertEquals(
+                List.of("/c", "/c/d"), meta.getStrings("path2"));
+    }
+
+    @Test
+    void testNothingMatchedWritesNothing() throws IOException {
+        var meta = new Properties();
+        meta.set("other", "/x/y");
+        var t = new HierarchyTransformer();
+        t.getConfiguration().setOperations(List.of(
+                new HierarchyOperation()
+                        .setFieldMatcher(TextMatcher.basic("path"))
+                        .setToField("levels")
+                        .setFromSeparator("/")
+                        .setOnSet(PropertySetter.REPLACE)));
+        t.handle(TestUtil.newHandlerContext(
+                "blah", new NullInputStream(0), meta, ParseState.PRE));
+
+        Assertions.assertFalse(meta.containsKey("levels"));
+    }
+
+    @Test
+    void testPlainStringReadsAsAnExactFieldName() {
+        var t = new HierarchyTransformer();
+        BeanMapper.DEFAULT.read(
+                t,
+                new java.io.StringReader("""
+                        {"operations": [{"fieldMatcher": "vegetable",
+                          "toField": "tree", "fromSeparator": "/"}]}
+                        """),
+                BeanMapper.Format.JSON);
+        Assertions.assertEquals(
+                "vegetable",
+                t.getConfiguration().getOperations().get(0)
+                        .getFieldMatcher().getPattern());
+    }
 }

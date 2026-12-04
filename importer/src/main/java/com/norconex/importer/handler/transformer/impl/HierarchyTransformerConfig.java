@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Norconex Inc.
+/* Copyright 2014-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -44,9 +44,11 @@ import lombok.experimental.Accessors;
  *   /vegetable/potato/sweet
  * </pre>
  * <p>
- * If no target field is specified (<code>toField</code>) the
- * source field (<code>fromField</code>) will be used to store the resulting
- * values. The same applies to the source and target hierarchy separators
+ * The fields to read are the ones the <code>fieldMatcher</code> matches. If
+ * no target field is specified (<code>toField</code>), each field gets
+ * the levels of its own values back, in place. With a target field, the levels
+ * of all the matching fields are stored there together. The same applies to the
+ * source and target hierarchy separators
  * (<code>fromSeparator</code> and <code>toSeparator</code>).
  * </p>
  * <p>

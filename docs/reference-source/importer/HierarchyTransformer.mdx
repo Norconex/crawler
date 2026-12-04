@@ -28,7 +28,7 @@ We specify a slash (/) separator and it will produce the following entries in th
  /vegetable/potato/sweet
 ```
 
-If no target field is specified `toField` the source field `fromField` will be used to store the resulting values. The same applies to the source and target hierarchy separators (`fromSeparator` and `toSeparator`).
+The fields to read are the ones the `fieldMatcher` matches. If no target field is specified (`toField`), each field gets the levels of its own values back, in place. With a target field, the levels of all the matching fields are stored there together. The same applies to the source and target hierarchy separators (`fromSeparator` and `toSeparator`).
 
 You can `keepEmptySegments`, as well as specify whether the `fromSeparator` is a regular expression. When using regular expression without a "toSeparator", the text matching the expression is kept as is and thus can be different for each segment.
 
@@ -65,7 +65,7 @@ The example will expand a slash-separated vegetable hierarchy found in a "vegeta
       "class": "HierarchyTransformer",
       "operations": [
         {
-          "fromField": "vegetable",
+          "fieldMatcher": "vegetable",
           "toField": "vegetableHierarchy",
           "fromSeparator": "/"
         }
