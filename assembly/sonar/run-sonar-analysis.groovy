@@ -221,8 +221,11 @@ def awaitQualityGate = { String moduleKey, String moduleDir, long timeout ->
         }
 
         if (ceStatus in ["FAILED", "CANCELED"]) {
+            // Why the server gave up, when it says: a failed task is otherwise only a link to a page that needs a sign-in.
+            def why = [ceTask.errorType, ceTask.errorMessage].findAll { it }.join(": ")
             throw new IllegalStateException(
                 "[Sonar] Compute Engine task ${ceStatus} for ${moduleKey}" +
+                (why ? " (${why})" : "") +
                 (dashboardUrl ? " — ${dashboardUrl}" : ""))
         }
         if (System.nanoTime() >= deadline) {
@@ -252,16 +255,32 @@ modules.each { mod ->
         if (prBranch) cmd << "-Dsonar.pullrequest.branch=${prBranch}"
         if (prBase)   cmd << "-Dsonar.pullrequest.base=${prBase}"
 
-        def proc = new ProcessBuilder(cmd.collect { it.toString() })
-            .redirectErrorStream(true)
-            .directory(new File(rootDir, mod.dir))
-            .start()
-        def output   = proc.inputStream.text
-        def exitCode = proc.waitFor()
-        if (exitCode != 0) {
+        // SonarCloud sometimes times out or answers HTTP 5xx on the scanner's
+        // first requests (quality profiles, plugins, settings), especially with
+        // several uploads at once. Retry those; anything else fails right away.
+        def transientError = ~/(?s).*(request timed out|HTTP 5\d\d|try again later|Connection reset|Read timed out|Connect timed out|Unable to connect).*/
+        def maxAttempts = 3
+        for (int attempt = 1; ; attempt++) {
+            def proc = new ProcessBuilder(cmd.collect { it.toString() })
+                .redirectErrorStream(true)
+                .directory(new File(rootDir, mod.dir))
+                .start()
+            def output   = proc.inputStream.text
+            def exitCode = proc.waitFor()
+            if (exitCode == 0) {
+                break
+            }
+            if (attempt < maxAttempts && transientError.matcher(output).matches()) {
+                def waitSec = 30 * attempt
+                println "[Sonar] Upload for ${mod.key} hit a SonarCloud error " +
+                    "(attempt ${attempt}/${maxAttempts}); retrying in ${waitSec}s"
+                Thread.sleep(waitSec * 1000L)
+                continue
+            }
             def tail = output.readLines().takeRight(50).join('\n')
             throw new IllegalStateException(
-                "[Sonar] Upload failed for ${mod.key} (exit ${exitCode}):\n${tail}")
+                "[Sonar] Upload failed for ${mod.key} (exit ${exitCode}" +
+                (attempt > 1 ? ", after ${attempt} attempts" : "") + "):\n${tail}")
         }
         println "[Sonar] Upload done: ${mod.key}"
     } as Callable)
