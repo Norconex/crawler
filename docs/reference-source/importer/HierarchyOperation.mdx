@@ -17,9 +17,9 @@ Defines a single hierarchy expansion operation for the HierarchyTransformer. Spe
 
 ## Properties
 
-### fromField
+### fieldMatcher
 
-The source metadata field whose value is read as input. When not set, the document content is used as the source.
+Matches the names of the fields whose values are read as hierarchy paths. A plain name matches that field only; a matcher can also match by wildcard, prefix, or regular expression, to take in several fields at once. See [Text Matchers](../../concepts/text-matchers) for the ways a name can be matched. Without a `toField`, each matching field gets its own levels back, in place. With one, the levels of all the matching fields are stored there together.
 
 ### fromSeparator
 
@@ -39,7 +39,7 @@ A regular expression pattern used for matching.
 
 ### toField
 
-The target metadata field name where the extracted or computed value will be stored. If a field of the same name already exists, the behavior is controlled by `onSet`.
+The target metadata field name where the levels are stored. If a field of the same name already exists, the behavior is controlled by `onSet`. When not set, each matching field is written back in place.
 
 ### toSeparator
 
