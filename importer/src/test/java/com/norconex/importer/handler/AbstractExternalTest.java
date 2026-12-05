@@ -172,39 +172,33 @@ public abstract class AbstractExternalTest {
     }
 
     private void assertMetadata(Properties meta, boolean testReference) {
-        Assertions.assertEquals("StdoutBefore", meta.getString("field1"));
-        var field2 = meta.getString("field2");
-        var maxAttempts = 100;
-        while (field2 == null && --maxAttempts >= 0) {
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-            field2 = meta.getString("field2");
-        }
-        Assertions.assertEquals("StdoutAfter", field2);
+        // The program's output is read on background threads, so any of
+        // these values can arrive after the handler returns.
+        Assertions.assertEquals("StdoutBefore", awaitString(meta, "field1"));
+        Assertions.assertEquals("StdoutAfter", awaitString(meta, "field2"));
         Assertions.assertEquals(
-                "field3 StdErrBefore",
-                meta.getString("field3"));
-        var field4 = meta.getString("field4");
-        var maxAttemptsField4 = 100;
-        while (field4 == null && --maxAttemptsField4 >= 0) {
-            try {
-                Thread.sleep(50);
-            } catch (InterruptedException e) {
-                Thread.currentThread().interrupt();
-                break;
-            }
-            field4 = meta.getString("field4");
-        }
-        Assertions.assertEquals("StdErrAfter", field4);
+                "field3 StdErrBefore", awaitString(meta, "field3"));
+        Assertions.assertEquals("StdErrAfter", awaitString(meta, "field4"));
         if (testReference) {
             Assertions.assertEquals(
                     "c:\\ref with spaces\\doc.txt",
                     meta.getString("reference"));
         }
+    }
+
+    private String awaitString(Properties meta, String key) {
+        var value = meta.getString(key);
+        var attempts = 100;
+        while (value == null && --attempts >= 0) {
+            try {
+                Thread.sleep(50);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                break;
+            }
+            value = meta.getString(key);
+        }
+        return value;
     }
 
     private void addPatternsAndEnvs(ExternalTransformerConfig cfg) {
