@@ -21,7 +21,6 @@ import com.norconex.commons.lang.convert.DimensionConverter;
 import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.importer.ImporterConfig;
 import com.norconex.importer.handler.CommonMatchers;
-import com.norconex.importer.handler.CommonRestrictions;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -40,11 +39,10 @@ import lombok.experimental.Accessors;
  *
  * <h2>Content-types</h2>
  * <p>
- * By default, this filter is restricted to (applies only to) documents matching
- * the restrictions returned by
- * {@link CommonRestrictions#imageIOStandardContentTypes(String)}.
- * You can specify your own content types if you know they represent a supported
- * image.
+ * By default, this transformer only applies to documents whose content type is
+ * one of {@link CommonMatchers#IMAGE_IO_CONTENT_TYPES}. Setting <code>when</code>
+ * replaces that default: use it to apply this transformer to other content
+ * types you know represent a supported image, or to any document.
  * </p>
  *
  * <h2>Image dimension format</h2>

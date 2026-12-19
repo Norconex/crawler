@@ -68,7 +68,7 @@ class DefaultContentTypeWhenTest {
                 new Case("DomSplitter", DomSplitter::new,
                         "application/xhtml+xml", "image/png"),
                 new Case("XmlStreamSplitter", XmlStreamSplitter::new,
-                        "application/xml", "text/plain"),
+                        "application/xml", "text/html"),
                 new Case("PdfPageSplitter", PdfPageSplitter::new,
                         "application/pdf", "text/html"),
                 new Case("ImageTransformer", ImageTransformer::new,

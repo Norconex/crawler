@@ -26,7 +26,6 @@ import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.importer.handler.BaseDocHandlerConfig;
 import com.norconex.importer.handler.condition.impl.ContentTypeCondition;
 import com.norconex.importer.handler.CommonMatchers;
-import com.norconex.importer.handler.CommonRestrictions;
 import com.norconex.importer.util.DomUtil;
 
 import lombok.Data;
@@ -63,11 +62,10 @@ import lombok.experimental.Accessors;
  *
  * <h2>Content-types</h2>
  * <p>
- * By default, this filter is restricted to (applies only to) documents matching
- * the restrictions returned by
- * {@link CommonRestrictions#domContentTypes(String)}.
- * You can specify your own content types if you know they represent a file
- * with HTML or XML-like markup tags.
+ * By default, this transformer only applies to documents whose content type is
+ * one of {@link CommonMatchers#DOM_CONTENT_TYPES}. Setting <code>when</code>
+ * replaces that default: use it to apply this transformer to other content
+ * types you know represent a file with HTML or XML-like markup tags, or to any document.
  * </p>
  *
  * <p>When used as a pre-parse handler,

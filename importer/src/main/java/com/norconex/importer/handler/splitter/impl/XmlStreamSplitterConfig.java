@@ -16,7 +16,6 @@ package com.norconex.importer.handler.splitter.impl;
 
 import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.importer.handler.CommonMatchers;
-import com.norconex.importer.handler.CommonRestrictions;
 import com.norconex.importer.handler.condition.impl.ContentTypeCondition;
 import com.norconex.importer.handler.splitter.BaseDocumentSplitterConfig;
 
@@ -67,11 +66,10 @@ import lombok.experimental.Accessors;
  *
  * <h2>Content-types</h2>
  * <p>
- * By default, this filter is restricted to (applies only to) documents matching
- * the restrictions returned by
- * {@link CommonRestrictions#xmlContentTypes(String)}.
- * You can specify your own restrictions to further narrow, or loosen what
- * documents this splitter applies to.
+ * By default, this splitter only applies to documents whose content type is
+ * one of {@link CommonMatchers#XML_CONTENT_TYPES}. Setting <code>when</code>
+ * replaces that default: use it to apply this splitter to other content
+ * types you know represent an XML file, or to any document.
  * </p>
  *
  * @see DomSplitter
@@ -89,7 +87,7 @@ public class XmlStreamSplitterConfig extends BaseDocumentSplitterConfig {
      */
     public XmlStreamSplitterConfig() {
         setWhen(new ContentTypeCondition(
-                CommonMatchers.domContentTypes()));
+                CommonMatchers.xmlContentTypes()));
     }
 
     private String path;
