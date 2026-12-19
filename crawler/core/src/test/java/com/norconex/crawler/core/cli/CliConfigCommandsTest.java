@@ -24,6 +24,8 @@ import java.util.List;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import com.norconex.crawler.core.CrawlerConfig;
 import com.norconex.crawler.core.junit.WithTestWatcherLogging;
@@ -36,6 +38,10 @@ import com.norconex.crawler.core.test.standalone.StandaloneCliCrawlerLauncher;
  */
 @WithTestWatcherLogging
 @Timeout(30)
+// The CLI is run with System.out and System.err swapped for the whole JVM:
+// another class doing the same at the same time would take its output.
+@ResourceLock(Resources.SYSTEM_OUT)
+@ResourceLock(Resources.SYSTEM_ERR)
 class CliConfigCommandsTest {
 
     @TempDir

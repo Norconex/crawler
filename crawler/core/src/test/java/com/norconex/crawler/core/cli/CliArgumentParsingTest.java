@@ -18,6 +18,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.api.parallel.ResourceLock;
+import org.junit.jupiter.api.parallel.Resources;
 
 import com.norconex.crawler.core.junit.WithTestWatcherLogging;
 import com.norconex.crawler.core.test.standalone.StandaloneCliCrawlerLauncher;
@@ -30,6 +32,10 @@ import com.norconex.crawler.core.test.standalone.StandaloneCliResult;
  */
 @WithTestWatcherLogging
 @Timeout(30)
+// The CLI is run with System.out and System.err swapped for the whole JVM:
+// another class doing the same at the same time would take its output.
+@ResourceLock(Resources.SYSTEM_OUT)
+@ResourceLock(Resources.SYSTEM_ERR)
 class CliArgumentParsingTest {
 
     @Test
