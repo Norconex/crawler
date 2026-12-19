@@ -38,7 +38,7 @@ import com.norconex.commons.lang.xml.XmlUtil;
 import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.importer.doc.Doc;
 import com.norconex.importer.doc.DocMetaConstants;
-import com.norconex.importer.handler.CommonRestrictions;
+import com.norconex.importer.handler.CommonMatchers;
 import com.norconex.importer.handler.DocHandlerContext;
 import com.norconex.importer.handler.DocHandlerException;
 import com.norconex.importer.handler.splitter.AbstractDocumentSplitter;
@@ -91,11 +91,10 @@ import lombok.extern.slf4j.Slf4j;
  *
  * <h2>Content-types</h2>
  * <p>
- * By default, this filter is restricted to (applies only to) documents matching
- * the restrictions returned by
- * {@link CommonRestrictions#xmlContentTypes(String)}.
- * You can specify your own restrictions to further narrow, or loosen what
- * documents this splitter applies to.
+ * By default, this splitter only applies to documents whose content type is
+ * one of {@link CommonMatchers#XML_CONTENT_TYPES}. Setting <code>when</code>
+ * replaces that default: use it to apply this splitter to other content
+ * types you know represent an XML file, or to any document.
  * </p>
  *
  * @see DomSplitter
