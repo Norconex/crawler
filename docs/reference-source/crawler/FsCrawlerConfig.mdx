@@ -108,6 +108,16 @@ Configuration for the Norconex Importer module, which handles document content p
 
 Maximum total duration a crawler is allowed to run. Once this limit is reached, the crawler stops processing new documents. Zero or a negative value means unlimited. Default is zero (unlimited).
 
+### maxDeletions
+
+Maximum number of deletion requests the crawler may send to committers in one crawl session, whatever the reason: orphans, spoiled references (e.g., not found), rejected documents, and what they contained. A crawl session lasts from the start of a crawl to its completion, however many runs it takes, so resuming it in several runs does not get around the limit.
+
+When the next deletion would exceed it, that deletion is not sent and the crawler stops, logging an error and firing a `CRAWLER_DELETION_LIMIT_REACHED` event. When the orphans to delete would exceed it on their own, none of them are deleted. The next run resumes the crawl session and stops again for as long as the limit is exceeded: once you have confirmed the deletions are legitimate, raise the limit and run the crawler again. Default is -1 (unlimited).
+
+### maxDeletionsPercent
+
+Same as `maxDeletions`, as a percentage (0 to 100) of the references the crawler knew about when the crawl session began, that is, those processed by the previous crawl session. For example, `10` allows deleting no more than 10% of the documents processed last time. Has no effect on a first crawl session, having nothing to compare with. When both are set, the lowest limit applies. Default is -1 (unlimited).
+
 ### maxDepth
 
 Maximum depth the crawler should explore from its start references. The definition of depth is crawler-specific (e.g., directory levels for file system crawlers, click distance from start URL for web crawlers). Default is -1 (unlimited).
@@ -197,6 +207,10 @@ A list of pluggable providers that supply the initial references to crawl, used 
 ### stopOnExceptions
 
 A list of fully qualified exception class names which, when encountered, will stop the crawler.
+
+### stopOnStartReferenceFailure
+
+Whether to stop the crawler when one of the `startReferences` cannot be read: it is not found, or answers with a bad status or an error (e.g., a web site home page that is down, or a root folder on a share that is no longer mounted). With nothing to discover documents from, every document below it would otherwise look gone, and could be deleted as a "not found" spoiled reference or as an orphan. A start reference that a filter rejects does not stop the crawler. When it happens, the crawler logs an error, fires a `CRAWLER_START_REFERENCE_FAILED` event and stops, deleting nothing. The next run resumes the crawl session and tries the start reference again. Applies only to the `startReferences` list (and where those redirect), not to references from files, providers or sitemaps. Default is `false`.
 
 ### workDir
 

@@ -71,6 +71,10 @@ public class CrawlerCommand implements Command {
             });
         }
 
+        // Before any reference is processed: what the deletion limit in
+        // percent is measured against shrinks as the crawl goes.
+        DeletionGuard.init(session);
+
         // Start monitoring for stop signals (crawl nodes only)
         session.getCluster().startStopMonitoring();
 

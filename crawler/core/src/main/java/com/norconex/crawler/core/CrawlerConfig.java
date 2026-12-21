@@ -313,9 +313,83 @@ public class CrawlerConfig {
      * normal circumstances, they should be kept.  Re-processing them
      * (default), is usually the safest approach to confirm they still
      * exist before deleting or updating them.
+     * </p><p>
+     * Orphans are only dealt with once a crawl session has fully completed:
+     * not when a run ends early, because it reached {@link #maxDocuments},
+     * {@link #maxCrawlDuration}, was stopped, or did not queue all of its
+     * start references. Such a run is resumed by the next one, and orphans
+     * are dealt with when the session completes.
+     * </p><p>
+     * To guard against a mass deletion, consider setting
+     * {@link #maxDeletions} or {@link #maxDeletionsPercent}.
      * </p>
      */
     private OrphansStrategy orphansStrategy = OrphansStrategy.PROCESS;
+
+    /**
+     * <p>
+     * The most deletion requests the crawler may send to committers in
+     * one crawl session, for any reason: orphans, spoiled references
+     * (e.g., not found), rejected documents, and what they contained.
+     * A crawl session lasts from the start of a crawl to its completion,
+     * however many runs it took (e.g., resumed after reaching
+     * {@link #maxDocuments}), so splitting a session in several runs does
+     * not get around it.
+     * </p>
+     * <p>
+     * When the next deletion would exceed it, that deletion is not sent and
+     * the crawler stops, logging an error and firing a
+     * {@code CRAWLER_DELETION_LIMIT_REACHED} event. When orphans to be
+     * deleted would exceed it on their own, none of them are deleted.
+     * A stopped crawl session is resumed by the next run, which stops again
+     * for as long as the limit is exceeded: once you confirmed the
+     * deletions are legitimate, raise the limit and run the crawler again.
+     * </p>
+     * <p>
+     * Default is -1 (unlimited).
+     * </p>
+     */
+    private long maxDeletions = -1;
+
+    /**
+     * <p>
+     * Same as {@link #maxDeletions}, but as a percentage (0 to 100) of the
+     * references the crawler knew about when the crawl session began
+     * (i.e., processed by the previous crawl session). For instance, 10
+     * means no more than 10% of the documents processed last time may be
+     * deleted in this crawl session. Has no effect when there is no
+     * previous crawl session to compare with (e.g., the first one ever).
+     * When both are set, the first limit reached stops the crawler.
+     * </p>
+     * <p>
+     * Default is -1 (unlimited).
+     * </p>
+     */
+    private double maxDeletionsPercent = -1;
+
+    /**
+     * <p>
+     * Whether to stop the crawler when one of the configured
+     * {@link #startReferences} cannot be read: it is not found, or answers
+     * with a bad status or an error (e.g., a web site home page that is down,
+     * or a file system root folder that is no longer mounted). Without
+     * anything to discover documents from, every document below it would
+     * otherwise be treated as gone, and possibly deleted (as a "not found"
+     * spoiled reference, or as an orphan). A start reference that is
+     * rejected by a filter does not stop the crawler.
+     * </p>
+     * <p>
+     * When it happens, the crawler logs an error, fires a
+     * {@code CRAWLER_START_REFERENCE_FAILED} event and stops. Nothing
+     * is deleted. The next run resumes the crawl session, trying that start
+     * reference again. Only applies to references from the
+     * {@link #startReferences} list, not from files, providers or sitemaps.
+     * </p>
+     * <p>
+     * Default is {@code false}.
+     * </p>
+     */
+    private boolean stopOnStartReferenceFailure;
 
     /**
      * Change discovery strategy. Defaults to crawler-driven inventory scan.
@@ -379,7 +453,9 @@ public class CrawlerConfig {
      * The spoiled state strategy resolver. A spoiled document is one that
      * was crawled properly before but on a subsequent crawl, it can no longer
      * be crawled for whatever reason (not found, bad status, server error,
-     * etc.).
+     * etc.). When a whole source fails that way (e.g., during an outage),
+     * deleting spoiled documents can delete many at once: consider setting
+     * {@link #maxDeletions} or {@link #maxDeletionsPercent}.
      */
     private SpoiledReferenceStrategizer spoiledReferenceStrategizer =
             new GenericSpoiledReferenceStrategizer();

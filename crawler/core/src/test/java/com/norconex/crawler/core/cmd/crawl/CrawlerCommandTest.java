@@ -181,6 +181,12 @@ class CrawlerCommandTest {
 
         when(session.getCrawlContext()).thenReturn(context);
         when(session.getCluster()).thenReturn(cluster);
+        // used by DeletionGuard.init
+        when(session.getSessionAttributes()).thenReturn(
+                mock(com.norconex.crawler.core.session.CrawlerAttributes.class,
+                        org.mockito.Mockito.RETURNS_DEEP_STUBS));
+        when(context.getCrawlEntryLedger()).thenReturn(
+                mock(com.norconex.crawler.core.ledger.CrawlerEntryLedger.class));
         when(context.getCrawlConfig()).thenReturn(crawlConfig);
         when(context.getBootstrappers()).thenReturn(bootstrappers);
         when(context.getId()).thenReturn("crawler-1");

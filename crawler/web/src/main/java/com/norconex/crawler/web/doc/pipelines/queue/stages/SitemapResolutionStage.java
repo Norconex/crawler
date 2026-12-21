@@ -194,6 +194,7 @@ public class SitemapResolutionStage extends CrawlerLifeCycleListener
                             .getFetcher())
                     .location(location)
                     .urlConsumer(urlConsumer)
+                    .crawlSession(ctx.getCrawlSession())
                     .build();
             cfg.getSitemapResolver().resolve(sitemapCtx);
 

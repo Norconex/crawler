@@ -77,6 +77,29 @@ public class CrawlerEvent extends Event {
     public static final String CRAWLER_ERROR = "CRAWLER_ERROR";
 
     /**
+     * The crawler is about to exceed the maximum number of deletions
+     * configured for a crawl session (see
+     * {@link com.norconex.crawler.core.CrawlerConfig#getMaxDeletions()} and
+     * {@link com.norconex.crawler.core.CrawlerConfig#getMaxDeletionsPercent()}).
+     * The deletion is not sent and the crawler stops. The event message
+     * gives the details. The event source is the
+     * {@link com.norconex.crawler.core.session.CrawlerSession}.
+     */
+    public static final String CRAWLER_DELETION_LIMIT_REACHED =
+            "CRAWLER_DELETION_LIMIT_REACHED";
+
+    /**
+     * One of the configured start references could not be read (not
+     * found, bad status or error) and the crawler is configured to stop
+     * when that happens (see
+     * {@link com.norconex.crawler.core.CrawlerConfig#isStopOnStartReferenceFailure()}).
+     * Nothing is deleted and the crawler stops. The event carries the crawl
+     * entry of the start reference.
+     */
+    public static final String CRAWLER_START_REFERENCE_FAILED =
+            "CRAWLER_START_REFERENCE_FAILED";
+
+    /**
      * Fired every time the crawler is launched, just before its crawl session
      * is initialized: a run begins. This is before any run or session
      * identifier exists (read them from the events that follow), which is what

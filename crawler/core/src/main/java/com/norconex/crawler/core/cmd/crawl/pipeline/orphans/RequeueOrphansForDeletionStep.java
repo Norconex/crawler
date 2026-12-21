@@ -17,6 +17,8 @@ package com.norconex.crawler.core.cmd.crawl.pipeline.orphans;
 import org.apache.commons.lang3.mutable.MutableLong;
 
 import com.norconex.crawler.core.cluster.pipeline.BaseStep;
+import com.norconex.crawler.core.cmd.crawl.DeletionGuard;
+import com.norconex.crawler.core.cmd.crawl.pipeline.process.CrawlerProcessStep;
 import com.norconex.crawler.core.cmd.crawl.pipeline.process.ProcessChildren;
 import com.norconex.crawler.core.session.CrawlerSession;
 
@@ -25,12 +27,10 @@ import lombok.extern.slf4j.Slf4j;
 /**
  * Queue orphans for deletion.
  * <p>
- * An orphan is a reference the previous run knew about and this run never
- * encountered, which is only evidence that it is gone if this run actually
- * looked everywhere. A crawl that ended early &mdash; because it hit
- * {@code maxDocuments} or {@code maxCrawlDuration} &mdash; did not, and
- * everything it had not reached yet would otherwise be deleted from the
- * target as an orphan.
+ * Only once the crawl session is complete (see {@link OrphanSweepGuard}), and
+ * only if deleting them all stays within the deletion limits (see
+ * {@link DeletionGuard}). Only entries queued here, flagged as deleted, are
+ * deleted by the step that follows.
  * </p>
  */
 @Slf4j
@@ -40,8 +40,6 @@ public class RequeueOrphansForDeletionStep extends BaseStep {
         super(id);
     }
 
-    // returns the type of processing we do on orphans, or null if there
-    // is nothing to do
     @Override
     public void execute(CrawlerSession session) {
         var ctx = session.getCrawlContext();
@@ -52,23 +50,14 @@ public class RequeueOrphansForDeletionStep extends BaseStep {
             return;
         }
 
-        // References still queued mean the crawl stopped before visiting
-        // them, so their absence proves nothing. A stop signal never gets
-        // this far (the pipeline breaks out of its step loop), but hitting
-        // maxDocuments or maxCrawlDuration ends the crawl normally and does
-        // reach here.
-        //
-        // Erring this way is deliberate. Skipping a legitimate orphan sweep
-        // costs a stale document until the next full run; the reverse
-        // deletes a live corpus out of the customer's repository.
-        if (!ctx.getCrawlEntryLedger().isQueuedEntryEmpty()) {
-            LOG.warn("""
-                    Crawl ended with {} reference(s) still queued (max \
-                    documents, max duration, or an early exit), so orphan \
-                    deletion is skipped: references not visited this run \
-                    cannot be assumed gone. Run the crawler again to \
-                    complete the crawl.""",
-                    ctx.getCrawlEntryLedger().getQueuedEntryCount());
+        if (!OrphanSweepGuard.canSweep(session)) {
+            return;
+        }
+
+        // All or nothing: better than deleting up to the limit and stopping
+        // halfway through.
+        if (!DeletionGuard.checkPlanned(session, orphanCount,
+                "up to %s orphan reference(s)".formatted(orphanCount))) {
             return;
         }
 
@@ -85,6 +74,9 @@ public class RequeueOrphansForDeletionStep extends BaseStep {
             ctx.getCrawlEntryLedger().queue(entry);
             count.increment();
         });
+        session.getCrawlRunAttributes().setInteger(
+                CrawlerProcessStep.ATTR_ORPHANS_QUEUED_FOR_DELETION,
+                (int) Math.min(Integer.MAX_VALUE, count.longValue()));
         LOG.info("{} orphan references queued for deletion.", count);
     }
 }

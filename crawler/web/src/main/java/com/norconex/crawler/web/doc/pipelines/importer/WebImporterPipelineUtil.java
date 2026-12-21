@@ -157,6 +157,7 @@ public final class WebImporterPipelineUtil {
                 docContext.getReferrerLinkMetadata());
         newRec.setRedirectTrail(docContext.getRedirectTrail());
         newRec.addRedirectURL(sourceURL);
+        newRec.setStartReference(docContext.isStartReference());
         if (requeue) {
             if (!crawlEntryLedger.requeueEntry(newRec)) {
                 crawlEntryLedger.queue(newRec);

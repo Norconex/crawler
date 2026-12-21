@@ -14,6 +14,7 @@
  */
 package com.norconex.crawler.core.event.listeners;
 
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import com.norconex.commons.lang.config.Configurable;
@@ -21,9 +22,11 @@ import com.norconex.commons.lang.event.Event;
 import com.norconex.commons.lang.event.EventListener;
 import com.norconex.commons.lang.text.TextMatcher;
 import com.norconex.crawler.core.cluster.CacheSet;
+import com.norconex.crawler.core.cmd.crawl.DeletionGuard;
 import com.norconex.crawler.core.event.CrawlerEvent;
 import com.norconex.crawler.core.ledger.ProcessingOutcome;
 import com.norconex.crawler.core.session.CrawlerSession;
+import com.norconex.crawler.core.session.CrawlerState;
 import com.norconex.importer.doc.Doc;
 
 import lombok.EqualsAndHashCode;
@@ -53,7 +56,11 @@ import lombok.extern.slf4j.Slf4j;
  * <p>
  * This class tries to handles each reference for "rejected" events only once.
  * To do so it will queue all such references and wait until normal
- * crawler completion to send them. Waiting for completion also gives this
+ * crawler completion to send them: the completion of the crawl session,
+ * which may take several runs (e.g., when {@code maxDocuments} is reached,
+ * the next run resumes the crawl session). Deletion requests count against
+ * the crawler deletion limits ({@code maxDeletions},
+ * {@code maxDeletionsPercent}). Waiting for completion also gives this
  * class a chance to listen for deletion requests sent to your committer as
  * part of the crawler regular execution (typically on subsequent crawls).
  * This helps ensure you do not get duplicate deletion requests for the same
@@ -90,13 +97,19 @@ public class DeleteRejectedEventListener implements
 
     @Override
     public void accept(Event event) {
-        if (!(event instanceof CrawlerEvent crawlerEvent) || doneCrawling) {
+        if (!(event instanceof CrawlerEvent crawlerEvent)) {
             return;
         }
-
         if (event.is(CrawlerEvent.CRAWLER_CRAWL_BEGIN)) {
+            // The same listener can serve several runs in a JVM.
+            doneCrawling = false;
             init(crawlerEvent.getCrawlSession());
-        } else if (CrawlerEvent.CRAWLER_CRAWL_END.equals(event.getName())) {
+            return;
+        }
+        if (doneCrawling) {
+            return;
+        }
+        if (CrawlerEvent.CRAWLER_CRAWL_END.equals(event.getName())) {
             doneCrawling = true;
             commitDeletions(crawlerEvent.getCrawlSession());
         } else {
@@ -136,6 +149,18 @@ public class DeleteRejectedEventListener implements
     }
 
     private void commitDeletions(CrawlerSession crawlSession) {
+        // Rejections are collected for the whole crawl session, however many
+        // runs it takes, and sent once it is complete. A run that stopped
+        // before (e.g., max documents) leaves them for the run that
+        // completes the crawl session.
+        if (crawlSession.getCrawlState() != CrawlerState.COMPLETED) {
+            if (!refCache.isEmpty()) {
+                LOG.info("Crawl session not complete: the deletion of {} "
+                        + "rejected references is left for the run that "
+                        + "completes it.", refCache.size());
+            }
+            return;
+        }
         crawlSession.oncePerSession("commit-event-deletions", () -> {
             if (!refCache.isEmpty()) {
 
@@ -144,16 +169,32 @@ public class DeleteRejectedEventListener implements
                             + "for deletion...", refCache.size());
                 }
                 var skipped = new AtomicInteger();
+                var limitReached = new AtomicBoolean();
                 refCache.forEach(ref -> {
+                    if (limitReached.get()) {
+                        return;
+                    }
                     if (configuration.isPreviouslyProcessedOnly()
                             && !wasProcessed(crawlSession, ref)) {
                         skipped.incrementAndGet();
+                        return;
+                    }
+                    // The crawl is over: nothing to stop, only what is left
+                    // not to send.
+                    if (!DeletionGuard.tryAcquire(crawlSession, 1,
+                            "the deletion of rejected reference " + ref,
+                            false)) {
+                        limitReached.set(true);
                         return;
                     }
                     crawlSession.getCrawlContext()
                             .getCommitterService()
                             .delete(new Doc(ref));
                 });
+                if (limitReached.get()) {
+                    LOG.error("Deletion limit reached: remaining rejected "
+                            + "references were not deleted.");
+                }
                 if (skipped.get() > 0) {
                     LOG.info("{} rejected references were not processed "
                             + "successfully by a previous session: "

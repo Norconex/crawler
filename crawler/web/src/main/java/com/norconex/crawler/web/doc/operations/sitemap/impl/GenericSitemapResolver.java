@@ -32,6 +32,7 @@ import com.norconex.crawler.core.fetch.Fetcher;
 import com.norconex.crawler.web.doc.operations.sitemap.SitemapContext;
 import com.norconex.crawler.web.doc.operations.sitemap.SitemapRecord;
 import com.norconex.crawler.web.doc.operations.sitemap.SitemapResolver;
+import com.norconex.crawler.web.event.WebCrawlerEvent;
 import com.norconex.crawler.web.fetch.HttpMethod;
 import com.norconex.crawler.web.fetch.WebFetchRequest;
 import com.norconex.crawler.web.fetch.WebFetchResponse;
@@ -91,6 +92,8 @@ public class GenericSitemapResolver extends CrawlerLifeCycleListener
         List<SitemapRecord> childSitemaps = new ArrayList<>();
         var sitemapEntry = new WebCrawlerEntry(location);
         FetchResult fetchResult = null;
+        String problem = null;
+        Exception problemException = null;
 
         try {
             var fetcher = ctx.getFetcher();
@@ -99,21 +102,33 @@ public class GenericSitemapResolver extends CrawlerLifeCycleListener
             fetchResult = httpGet(fetcher, sitemapEntry, new Doc(location));
             var statusCode = fetchResult.response().getStatusCode();
             if (statusCode == HttpStatus.SC_OK) {
-                childSitemaps.addAll(
-                        processFetchedSitemap(ctx, fetchResult.doc()));
-                LOG.info("         Resolved: {}", location);
-            } else if (statusCode == HttpStatus.SC_NOT_FOUND) {
+                var parser = processFetchedSitemap(
+                        ctx, fetchResult.doc(), childSitemaps);
+                if (parser.getError() != null) {
+                    problemException = parser.getError();
+                    problem = "invalid or truncated content ("
+                            + parser.getError().getMessage() + ")";
+                } else {
+                    LOG.info("         Resolved: {}", location);
+                }
+            } else if (statusCode == HttpStatus.SC_NOT_FOUND
+                    && !ctx.isStartSitemap()) {
+                // A discovered location is only a guess.
                 LOG.debug("Sitemap not found : {}", location);
             } else {
                 LOG.error(
                         "Could not obtain sitemap: {}. Expected status "
                                 + "code {}, but got {}.",
                         location, HttpStatus.SC_OK, statusCode);
+                problem = "expected status code %s, but got %s".formatted(
+                        HttpStatus.SC_OK, statusCode);
             }
         } catch (Exception e) {
             LOG.error(
                     "Cannot fetch sitemap: {} ({})",
                     location, e.getMessage(), e);
+            problem = "could not fetch it (" + e.getMessage() + ")";
+            problemException = e;
         } finally {
             if (fetchResult != null) {
                 try {
@@ -126,22 +141,55 @@ public class GenericSitemapResolver extends CrawlerLifeCycleListener
             }
         }
 
+        if (problem != null) {
+            onFailure(ctx, problem, problemException);
+        }
+
         for (SitemapRecord child : childSitemaps) {
             doResolve(ctx.withLocation(child.getLocation()), resolvedIndices);
         }
     }
 
-    private List<SitemapRecord> processFetchedSitemap(
-            SitemapContext ctx, Doc sitemapDoc) throws IOException {
+    // Reports a sitemap that could not be read, and stops the crawler if
+    // configured to for a start sitemap.
+    private void onFailure(
+            SitemapContext ctx, String problem, Exception exception) {
+        var session = ctx.getCrawlSession();
+        if (session == null) {
+            return;
+        }
+        var msg = "Could not read sitemap %s: %s.".formatted(
+                ctx.getLocation(), problem);
+        session.fire(CrawlerEvent.builder()
+                .name(WebCrawlerEvent.SITEMAP_RESOLVE_ERROR)
+                .crawlSession(session)
+                .source(session)
+                .message(msg)
+                .exception(exception)
+                .build());
+        if (ctx.isStartSitemap()
+                && configuration.isStopOnStartSitemapFailure()) {
+            LOG.error("""
+                    {} Stopping the crawler as configured \
+                    (stopOnStartSitemapFailure): the URLs of this sitemap \
+                    would otherwise be missing from the crawl, and taken \
+                    for orphans. The next run resumes the crawl session, \
+                    reading start sitemaps again.""", msg);
+            stopping.set(true);
+            session.requestStop();
+        }
+    }
+
+    private SitemapParser processFetchedSitemap(SitemapContext ctx,
+            Doc sitemapDoc, List<SitemapRecord> childSitemaps)
+            throws IOException {
         //NOTE: To be safe, we force caching to prevent connection/socket
         // timeouts (github #150).
         sitemapDoc.getInputStream().enforceFullCaching();
 
-        List<SitemapRecord> childSitemaps = new ArrayList<>();
         var parser = new SitemapParser(configuration.isLenient(), stopping);
         childSitemaps.addAll(parser.parse(sitemapDoc, ctx.getUrlConsumer()));
-
-        return childSitemaps;
+        return parser;
     }
 
     private record FetchResult(WebFetchResponse response, Doc doc) {

@@ -1,4 +1,4 @@
-/* Copyright 2014-2024 Norconex Inc.
+/* Copyright 2014-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -33,8 +33,25 @@ public final class WebCrawlerEvent {
             "URLS_POST_IMPORTED";
     public static final String SITEMAP_RESOLVE_BEGIN = "SITEMAP_RESOLVE_BEGIN";
     public static final String SITEMAP_RESOLVE_END = "SITEMAP_RESOLVE_END";
+    /**
+     * A sitemap could not be read: a response other than 200 (other than
+     * 404 for discovered sitemaps, where it means there is none), an error
+     * fetching it, or invalid content. The event message names the sitemap
+     * and the problem, and the exception is set when there is one. The
+     * event source is the crawl session.
+     */
+    public static final String SITEMAP_RESOLVE_ERROR = "SITEMAP_RESOLVE_ERROR";
     public static final String REJECTED_OUT_OF_SCOPE =
             "REJECTED_OUT_OF_SCOPE";
+    /**
+     * A start reference now redirects differently than in the previous crawl
+     * session and the crawler is configured to stop when that happens (see
+     * {@link com.norconex.crawler.web.WebCrawlerConfig#isStopOnStartReferenceRedirectChange()}).
+     * Nothing is deleted and the crawler stops. The event carries the crawl
+     * entry of the start reference, and the message names both redirects.
+     */
+    public static final String START_REFERENCE_REDIRECT_CHANGED =
+            "START_REFERENCE_REDIRECT_CHANGED";
 
     private WebCrawlerEvent() {
     }

@@ -17,6 +17,8 @@ Listens for crawler rejection events (such as "not found" or "filtered") and sen
 
 The rejections of reference filters, metadata filters and document filters all name the reference, so any of them can trigger a deletion. To avoid deleting what was never sent, set `previouslyProcessedOnly`.
 
+Rejected references are collected for the whole crawl session and their deletion requests are sent once it completes. A run that ends early (e.g., on reaching `maxDocuments`) leaves them for the run that completes the crawl session. These requests count against the crawler's `maxDeletions` and `maxDeletionsPercent` limits: when a limit is reached, the remaining ones are not sent.
+
 ## Properties
 
 ### eventMatcher

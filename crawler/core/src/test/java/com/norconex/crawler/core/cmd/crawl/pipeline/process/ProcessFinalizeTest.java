@@ -16,22 +16,32 @@ package com.norconex.crawler.core.cmd.crawl.pipeline.process;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatNoException;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.argThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import com.norconex.committer.core.service.CommitterService;
 import com.norconex.crawler.core.CrawlerConfig;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.context.CrawlerContext;
 import com.norconex.crawler.core.doc.CrawlerDocContext;
 import com.norconex.crawler.core.doc.operations.spoil.SpoiledReferenceStrategizer;
 import com.norconex.crawler.core.doc.operations.spoil.SpoiledReferenceStrategy;
+import com.norconex.crawler.core.event.CrawlerEvent;
 import com.norconex.crawler.core.ledger.CrawlerEntry;
 import com.norconex.crawler.core.ledger.CrawlerEntryLedger;
 import com.norconex.crawler.core.ledger.ProcessingOutcome;
+import com.norconex.crawler.core.session.CrawlerAttributes;
 import com.norconex.crawler.core.session.CrawlerSession;
 import com.norconex.importer.doc.Doc;
 
@@ -80,6 +90,88 @@ class ProcessFinalizeTest {
         return new ProcessContext()
                 .crawlSession(session)
                 .docContext(docCtx);
+    }
+
+    // -----------------------------------------------------------------
+    // stopOnStartReferenceFailure
+    // -----------------------------------------------------------------
+
+    private ProcessContext startRefCtx(
+            ProcessingOutcome outcome, boolean startRef, boolean stopFlag) {
+        var ctx = buildCtx(outcome, null, null);
+        ctx.docContext().getCurrentCrawlEntry().setStartReference(startRef);
+        var session = ctx.crawlSession();
+        when(session.getCrawlContext().getCrawlConfig()
+                .isStopOnStartReferenceFailure()).thenReturn(stopFlag);
+        var runAttribs = mock(CrawlerAttributes.class);
+        // reported by the first one in the run only
+        when(runAttribs.setStringIfAbsent(anyString(), anyString()))
+                .thenReturn(true, false);
+        when(session.getCrawlRunAttributes()).thenReturn(runAttribs);
+        return ctx;
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = { "NOT_FOUND", "BAD_STATUS", "ERROR" })
+    void execute_startReferenceFailed_flagSet_stopsCrawler(String name) {
+        var outcome = ProcessingOutcome.valueOf(name);
+        var ctx = startRefCtx(outcome, true, true);
+        var session = ctx.crawlSession();
+
+        assertThatThrownBy(() -> ProcessFinalize.execute(ctx))
+                .isInstanceOf(ProcessingHaltedException.class)
+                .hasMessageContaining("stopOnStartReferenceFailure");
+        verify(session).requestStop();
+        verify(session)
+                .fire(argThat(e -> CrawlerEvent.CRAWLER_START_REFERENCE_FAILED
+                        .equals(e.getName())));
+
+        // another failing start reference in the same run: no new event
+        var ctx2 = startRefCtx(outcome, true, true);
+        when(ctx2.crawlSession().getCrawlRunAttributes()
+                .setStringIfAbsent(anyString(), anyString()))
+                        .thenReturn(false);
+        assertThatThrownBy(() -> ProcessFinalize.execute(ctx2))
+                .isInstanceOf(ProcessingHaltedException.class);
+        verify(ctx2.crawlSession(), never()).fire(any());
+        verify(ctx2.crawlSession()).requestStop();
+    }
+
+    @Test
+    void execute_startReferenceFailed_flagNotSet_goesOn() {
+        var ctx = startRefCtx(ProcessingOutcome.NOT_FOUND, true, false);
+        assertThatNoException()
+                .isThrownBy(() -> ProcessFinalize.execute(ctx));
+        verify(ctx.crawlSession(), never()).requestStop();
+    }
+
+    @Test
+    void execute_notStartReference_goesOn() {
+        var ctx = startRefCtx(ProcessingOutcome.NOT_FOUND, false, true);
+        assertThatNoException()
+                .isThrownBy(() -> ProcessFinalize.execute(ctx));
+        verify(ctx.crawlSession(), never()).requestStop();
+    }
+
+    @Test
+    void execute_startReferenceRejected_goesOn() {
+        // rejected on purpose (e.g., filtered): not a failure to read it
+        var ctx = startRefCtx(ProcessingOutcome.REJECTED, true, true);
+        assertThatNoException()
+                .isThrownBy(() -> ProcessFinalize.execute(ctx));
+        verify(ctx.crawlSession(), never()).requestStop();
+    }
+
+    @Test
+    void execute_haltedWhileDealingWithBadState_rethrown() {
+        var strategizer = mock(SpoiledReferenceStrategizer.class);
+        when(strategizer.resolveSpoiledReferenceStrategy(any(), any()))
+                .thenThrow(new ProcessingHaltedException("limit"));
+        var ctx = buildCtx(ProcessingOutcome.NOT_FOUND,
+                ProcessingOutcome.NEW, strategizer);
+        assertThatThrownBy(() -> ProcessFinalize.execute(ctx))
+                .isInstanceOf(ProcessingHaltedException.class)
+                .hasMessage("limit");
     }
 
     // -----------------------------------------------------------------

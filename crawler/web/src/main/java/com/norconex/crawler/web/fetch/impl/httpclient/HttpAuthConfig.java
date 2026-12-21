@@ -16,6 +16,7 @@ package com.norconex.crawler.web.fetch.impl.httpclient;
 
 import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashMap;
@@ -26,6 +27,7 @@ import com.fasterxml.jackson.annotation.JsonIgnore;
 import com.norconex.commons.lang.collection.CollectionUtil;
 import com.norconex.commons.lang.net.Host;
 import com.norconex.commons.lang.security.Credentials;
+import com.norconex.commons.lang.text.TextMatcher;
 
 import lombok.Data;
 import lombok.experimental.Accessors;
@@ -41,6 +43,9 @@ import lombok.experimental.FieldNameConstants;
 @Accessors(chain = true)
 @FieldNameConstants
 public class HttpAuthConfig {
+
+    public static final Duration DEFAULT_FORM_RELOGIN_MIN_INTERVAL =
+            Duration.ofSeconds(30);
 
     /**
      * The authentication method.
@@ -105,6 +110,75 @@ public class HttpAuthConfig {
      * Additional form parameters possibly expected by the login form.
      */
     private final Map<String, String> formParams = new HashMap<>();
+
+    /**
+     * <p>
+     * A page that can only be obtained once logged in, requested right after
+     * "form" authentication to confirm it worked. It must answer with a
+     * 2xx status code: a redirect (usually to the login page) or an error
+     * means the login failed. Redirects are not followed.
+     * </p>
+     * <p>
+     * A login that fails (e.g., because the credentials changed) otherwise
+     * goes unnoticed: the crawler carries on without being logged in, and
+     * every document behind the login could be deleted (as redirected or
+     * not found) or overwritten (with the content of the login page).
+     * When the login cannot be confirmed, the crawler stops before
+     * processing any document.
+     * </p>
+     * <p>
+     * Optional. Used only for "form" authentication.
+     * </p>
+     * @see #setFormSuccessText(TextMatcher)
+     */
+    private String formSuccessUrl;
+
+    /**
+     * <p>
+     * Text the response must contain for "form" authentication to be
+     * considered successful (e.g., the user name or a "Log out" link
+     * shown only once logged in). It is checked against the
+     * {@link #getFormSuccessUrl()} page when one is set, or against the
+     * response to the login form submission otherwise. To instead require
+     * text to be absent (e.g., the login form or an error message), negate
+     * the matcher. When the login cannot be confirmed, the crawler stops
+     * before processing any document.
+     * </p>
+     * <p>
+     * Optional. Used only for "form" authentication.
+     * </p>
+     */
+    private TextMatcher formSuccessText = new TextMatcher();
+
+    /**
+     * <p>
+     * Text that, when found in a fetched page, tells the "form"
+     * authentication session ended (e.g., timed out) and the login page was
+     * returned instead. The crawler then logs in again and fetches the page
+     * again. Without it, the end of a session is recognized from a 401
+     * status code or a redirect to the login {@link #getUrl()} only, which
+     * suits sites that do not answer with the login page directly.
+     * </p>
+     * <p>
+     * Optional. Used only for "form" authentication.
+     * </p>
+     */
+    private TextMatcher formLoggedOutText = new TextMatcher();
+
+    /**
+     * <p>
+     * Minimum time between two logins when the "form" authentication session
+     * ends during a crawl. A page that looks logged out sooner than that
+     * after the last login is kept as fetched (e.g., one the user really is
+     * not allowed to see), rather than logging in again. Zero or
+     * {@code null} means no minimum.
+     * </p>
+     * <p>
+     * Default is 30 seconds. Used only for "form" authentication.
+     * </p>
+     */
+    private Duration formReloginMinInterval =
+            DEFAULT_FORM_RELOGIN_MIN_INTERVAL;
 
     /**
      * The NTLM authentication workstation name.

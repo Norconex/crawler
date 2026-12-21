@@ -551,6 +551,34 @@ public class WebCrawlerConfig extends CrawlerConfig {
     private RecrawlableResolver recrawlableResolver =
             new GenericRecrawlableResolver();
 
+    /**
+     * <p>
+     * Whether to stop the crawler when one of the configured start
+     * references now redirects differently than it did in the previous
+     * crawl session: it served a page and now redirects, or it now
+     * redirects somewhere else. This is typical of a site moved to a new
+     * domain, or of a site behind a login whose credentials no longer work.
+     * Either way, every document from the previous crawl session could
+     * otherwise be deleted (a redirected page is a spoiled reference, and
+     * pages no longer reached are orphans).
+     * </p>
+     * <p>
+     * When it happens, the crawler logs an error, fires a
+     * {@code START_REFERENCE_REDIRECT_CHANGED} event and stops. Nothing
+     * is deleted. The next run resumes the crawl session and stops again for
+     * as long as the redirect stays. If the change is legitimate, update
+     * your start references (or disable this option for one crawl session).
+     * A start reference that keeps redirecting to the same place, or a
+     * first crawl session, does not stop the crawler. Only applies to
+     * references from the start references list, as for
+     * {@code stopOnStartReferenceFailure}.
+     * </p>
+     * <p>
+     * Default is {@code false}.
+     * </p>
+     */
+    private boolean stopOnStartReferenceRedirectChange;
+
     public WebCrawlerConfig() {
         setMetadataChecksummer(new LastModifiedMetadataChecksummer());
         setFetchers(List.of(new HttpClientFetcher()));

@@ -84,12 +84,34 @@ public class CrawlerSession implements Closeable {
         return crawlContext.getId();
     }
 
+    /**
+     * Runs a task once per crawl session, across all nodes and the runs of
+     * the crawl session.
+     * @param taskId unique identifier for the task
+     * @param runnable the task
+     */
     public void oncePerSession(String taskId, Runnable runnable) {
-        runCoordinator.oncePerSession(taskId, runnable);
+        runCoordinator.oncePerSession(sessionScoped(taskId), runnable);
     }
 
+    /**
+     * Computes a value once per crawl session, across all nodes and the runs
+     * of the crawl session, and returns it.
+     * @param <T> the value type
+     * @param taskId unique identifier for the computation
+     * @param supplier the computation
+     * @return the value
+     */
     public <T> T oncePerSessionAndGet(String taskId, Supplier<T> supplier) {
-        return runCoordinator.oncePerSessionAndGet(taskId, supplier);
+        return runCoordinator.oncePerSessionAndGet(
+                sessionScoped(taskId), supplier);
+    }
+
+    // The session cache outlives crawl sessions (it is only cleared when
+    // there was none before): a task done in a previous crawl session must
+    // not count as done in this one.
+    private String sessionScoped(String taskId) {
+        return taskId + "@" + getCrawlSessionId();
     }
 
     public void oncePerRun(String taskId, Runnable runnable) {
@@ -338,6 +360,20 @@ public class CrawlerSession implements Closeable {
      */
     public void markStopRequested() {
         stopRequested = true;
+    }
+
+    /**
+     * Stops the crawl from within, for something found wrong while crawling
+     * (e.g., a limit reached, or a source that could not be read). This node
+     * is marked as stopping right away, and the crawl state recorded as
+     * {@link CrawlerState#STOPPED} so the crawl session is not taken for
+     * complete, and resumed by the next run. Then the cluster is asked to
+     * stop, which may complete later.
+     */
+    public void requestStop() {
+        markStopRequested();
+        updateCrawlState(CrawlerState.STOPPED);
+        cluster.stop();
     }
 
     public boolean isStartRefsQueueingComplete() {

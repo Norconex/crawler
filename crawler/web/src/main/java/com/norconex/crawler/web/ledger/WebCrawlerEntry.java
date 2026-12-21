@@ -101,6 +101,7 @@ public class WebCrawlerEntry extends CrawlerEntry {
         setProcessedAt(src.getProcessedAt());
         setOrphan(src.isOrphan());
         setDeleted(src.isDeleted());
+        setStartReference(src.isStartReference());
         fromSitemap = src.fromSitemap;
         sitemapLastMod = src.sitemapLastMod;
         sitemapChangeFreq = src.sitemapChangeFreq;
