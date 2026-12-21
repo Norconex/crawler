@@ -24,6 +24,7 @@ import java.util.List;
 import org.apache.commons.collections4.CollectionUtils;
 
 import com.norconex.commons.lang.Sleeper;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.doc.CrawlerDocMetaConstants;
 import com.norconex.crawler.core.ledger.ProcessingOutcome;
 
@@ -171,6 +172,10 @@ public class MultiFetcher implements Fetcher {
         FetchResponse fetchResponse;
         try {
             fetchResponse = fetcher.fetch(fetchRequest);
+        } catch (ProcessingHaltedException e) {
+            // The crawler is stopping over something found wrong: the
+            // document is left unfinished rather than recorded as an error.
+            throw e;
         } catch (FetchException | RuntimeException e) {
             LOG.error(
                     "Fetcher {} failed to execute request.",

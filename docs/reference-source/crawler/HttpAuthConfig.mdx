@@ -29,6 +29,10 @@ NTLM authentication domain, if applicable.
 
 The authentication form character set for the form field values. Default is UTF-8.
 
+### formLoggedOutText
+
+Text that, when found in a fetched page, tells the "form" authentication session ended (e.g., timed out) and the login page was returned instead. The crawler then logs in again and fetches the page again. Without it, the end of a session is recognized from a 401 status code or a redirect to the login `url` only. Optional. Used only for "form" authentication.
+
 ### formParams
 
 Extra form parameters to submit with the authentication request.
@@ -37,9 +41,21 @@ Extra form parameters to submit with the authentication request.
 
 Name of the HTML field where the password is set. This is used only for "form" authentication.
 
+### formReloginMinInterval
+
+Minimum time between two logins when the "form" authentication session ends during a crawl. A page that looks logged out sooner than that after the last login is kept as fetched (e.g., one the user really is not allowed to see), rather than logging in again. Zero means no minimum. Default is 30 seconds. Used only for "form" authentication.
+
 ### formSelector
 
 CSS selector that identifies the form in a login page. When set, it requires the specified form URL to be pointing to a login page containing a login form.
+
+### formSuccessText
+
+Text the response must contain for "form" authentication to be considered successful, such as the user name or a "Log out" link shown only once logged in. It is checked against the `formSuccessUrl` page when one is set, or against the response to the login form submission otherwise. To require text to be absent instead (e.g., the login form or an error message), negate the matcher. When the login cannot be confirmed, the crawler stops before processing any document. Optional. Used only for "form" authentication.
+
+### formSuccessUrl
+
+A page that can only be obtained once logged in, requested right after "form" authentication to confirm it worked. It must answer with a 2xx status code: a redirect (usually to the login page) or an error means the login failed. Redirects are not followed. Without it (or `formSuccessText`), a login that fails, for instance because the password changed, goes unnoticed: the crawler carries on without being logged in, and every document behind the login could be deleted (as redirected or not found) or overwritten with the content of the login page. When the login cannot be confirmed, the crawler stops before processing any document. Optional. Used only for "form" authentication.
 
 ### formUsernameField
 
@@ -67,7 +83,9 @@ Realm name for the current authentication scope. Leave blank (default) to indica
 
 ### url
 
-URL for "form" authentication. The username and password will be posted to this URL (HTTP `POST`). This is used only for "form" authentication.
+URL for "form" authentication. The username and password will be posted to this URL (HTTP `POST`), unless `formSelector` is set, in which case it is the URL of the page containing the login form. This is used only for "form" authentication.
+
+The crawler logs in when it starts. When the login session ends during the crawl (a page answers with a 401 status code, redirects to this URL, or matches `formLoggedOutText`), it logs in again and fetches that page again. If logging in again fails, the crawler stops rather than going on without being logged in, which could have every document behind the login deleted or overwritten. Set `formSuccessUrl` or `formSuccessText` for a failed login to be recognized as such.
 
 ### workstation
 

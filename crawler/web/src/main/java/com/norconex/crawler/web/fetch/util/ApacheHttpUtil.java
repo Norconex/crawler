@@ -292,14 +292,69 @@ public final class ApacheHttpUtil {
                 authConfig.getUrl(),
                 "Authentication URL must not be null.");
 
+        LoginResponse login;
         if (StringUtils.isBlank(authConfig.getFormSelector())) {
-            authFormAction(httpClient, authConfig);
+            login = authFormAction(httpClient, authConfig);
         } else {
-            authLoginPage(httpClient, authConfig);
+            login = authLoginPage(httpClient, authConfig);
+        }
+        verifyFormLogin(httpClient, authConfig, login);
+    }
+
+    // Status and content of a response obtained while logging in.
+    private record LoginResponse(int code, String body) {
+        static LoginResponse of(ClassicHttpResponse response)
+                throws IOException {
+            var entity = response.getEntity();
+            return new LoginResponse(response.getCode(), entity == null
+                    ? ""
+                    : IOUtils.toString(entity.getContent(), UTF_8));
         }
     }
 
-    private static void authFormAction(
+    /**
+     * Confirms "form" authentication worked, when configured to
+     * ({@link HttpAuthConfig#getFormSuccessUrl()} and/or
+     * {@link HttpAuthConfig#getFormSuccessText()}).
+     * @param httpClient the client that logged in
+     * @param cfg authentication configuration
+     * @param login response to the login form submission, or {@code null}
+     *     if it could not be submitted
+     * @throws IOException if the login could not be confirmed
+     */
+    private static void verifyFormLogin(HttpClient httpClient,
+            HttpAuthConfig cfg, LoginResponse login) throws IOException {
+        var url = cfg.getFormSuccessUrl();
+        var text = cfg.getFormSuccessText();
+        var checkText = text != null && text.isSet();
+        if (StringUtils.isBlank(url) && !checkText) {
+            return;
+        }
+        if (login == null) {
+            throw new IOException("FORM authentication failed: the login "
+                    + "form could not be submitted (see previous errors).");
+        }
+        var checked = login;
+        var what = "the login response";
+        if (StringUtils.isNotBlank(url)) {
+            checked = httpClient.execute(new HttpGet(url), LoginResponse::of);
+            what = "\"" + url + "\"";
+            if (checked.code() < 200 || checked.code() >= 300) {
+                throw new IOException(("FORM authentication failed: %s "
+                        + "answered with status %s once logged in (a "
+                        + "redirect usually means to the login page).")
+                                .formatted(what, checked.code()));
+            }
+        }
+        if (checkText && !text.matches(checked.body())) {
+            throw new IOException(("FORM authentication failed: %s does "
+                    + "not match the expected text (formSuccessText: \"%s\").")
+                            .formatted(what, text.getPattern()));
+        }
+        LOG.info("FORM authentication confirmed.");
+    }
+
+    private static LoginResponse authFormAction(
             HttpClient httpClient, HttpAuthConfig cfg)
             throws IOException {
         var post = new HttpPost(cfg.getUrl());
@@ -329,25 +384,19 @@ public final class ApacheHttpUtil {
                 formparams, cfg.getFormCharset());
         post.setEntity(entity);
 
-        httpClient.execute(post, response -> {
+        return httpClient.execute(post, response -> {
             LOG.info(
                     "Authentication status: {} {}.",
                     response.getCode(),
                     response.getReasonPhrase());
-            if (LOG.isDebugEnabled()) {
-                LOG.debug(
-                        "Authentication response: {}",
-                        IOUtils.toString(
-                                response.getEntity().getContent(),
-                                StandardCharsets.UTF_8));
-            } else {
-                EntityUtils.consume(response.getEntity());
-            }
-            return null;
+            var login = LoginResponse.of(response);
+            LOG.debug("Authentication response: {}", login.body());
+            return login;
         });
     }
 
-    private static void authLoginPage(HttpClient httpClient, HttpAuthConfig cfg)
+    private static LoginResponse authLoginPage(
+            HttpClient httpClient, HttpAuthConfig cfg)
             throws IOException, URISyntaxException {
 
         LOG.info(
@@ -382,23 +431,19 @@ public final class ApacheHttpUtil {
                     }
                 });
 
-        if (authReq != null) {
-            // execute auth request
-            httpClient.execute(authReq, response -> {
-                LOG.info(
-                        "Authentication status: {} {}",
-                        response.getCode(),
-                        response.getReasonPhrase());
-                if (LOG.isDebugEnabled()) {
-                    LOG.debug(
-                            "Authentication response: {}",
-                            IOUtils.toString(
-                                    response.getEntity().getContent(),
-                                    StandardCharsets.UTF_8));
-                }
-                return null;
-            });
+        if (authReq == null) {
+            return null;
         }
+        // execute auth request
+        return httpClient.execute(authReq, response -> {
+            LOG.info(
+                    "Authentication status: {} {}",
+                    response.getCode(),
+                    response.getReasonPhrase());
+            var login = LoginResponse.of(response);
+            LOG.debug("Authentication response: {}", login.body());
+            return login;
+        });
         //MAYBE share some of auth code with authFormAction(...)
     }
 

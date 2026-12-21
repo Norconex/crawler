@@ -90,7 +90,9 @@ import org.apache.hc.core5.util.TimeValue;
 import org.apache.hc.core5.util.Timeout;
 
 import com.norconex.commons.lang.encrypt.EncryptionUtil;
+import com.norconex.commons.lang.map.Properties;
 import com.norconex.crawler.core.CrawlerException;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.fetch.AbstractFetcher;
 import com.norconex.crawler.core.fetch.FetchException;
 import com.norconex.crawler.core.fetch.FetchRequest;
@@ -219,6 +221,7 @@ public class HttpClientFetcher
     private final AuthCache authCache = new BasicAuthCache();
     private Object userToken;
     private Subject kerberosSubject;
+    private FormLoginSession formLogin;
 
     @Override
     public WebFetchResponse fetch(FetchRequest fetchRequest)
@@ -236,7 +239,6 @@ public class HttpClientFetcher
                             + "initialized ('httpClient' not set).");
         }
 
-        HttpUriRequestBase request = null;
         try {
 
             //--- HSTS Policy --------------------------------------------------
@@ -260,48 +262,30 @@ public class HttpClientFetcher
             }
 
             final var responseDoc = effectiveDoc;
-
-            //--- Prepare the request ------------------------------------------
-
-            LOG.debug("Fetching: {}", requestReference);
-
             var method = ofNullable(httpMethod).orElse(GET);
-            request = ApacheHttpUtil.createUriRequest(
-                    requestReference, method);
 
-            var ctx = HttpClientContext.create();
-            // auth cache
-            ctx.setAuthCache(authCache);
-            // user token
-            if (userToken != null) {
-                ctx.setUserToken(userToken);
+            if (formLogin == null) {
+                return prepareAndExecute(
+                        req, requestReference, method, responseDoc);
             }
 
-            if (!configuration.isETagDisabled()) {
-                ApacheHttpUtil.setRequestIfNoneMatch(
-                        request,
-                        req.getCrawlDocContext());
+            //--- With "form" authentication, keep the session alive ---------
+            var seenLogin = formLogin.generation();
+            var metaBefore = copyOf(responseDoc.getMetadata());
+            var response = prepareAndExecute(
+                    req, requestReference, method, responseDoc);
+            if (formLogin.isLoggedOut(response, responseDoc)
+                    && formLogin.relogin(seenLogin, requestReference)) {
+                responseDoc.getMetadata().clear();
+                responseDoc.getMetadata().putAll(metaBefore);
+                LOG.debug("Fetching again, logged in: {}", requestReference);
+                response = prepareAndExecute(
+                        req, requestReference, method, responseDoc);
             }
-            if (!configuration.isIfModifiedSinceDisabled()) {
-                ApacheHttpUtil.setRequestIfModifiedSince(
-                        request,
-                        req.getCrawlDocContext());
-            }
+            return response;
 
-            // Execute the method.
-            final var execRequest = request;
-            if (kerberosSubject != null) {
-                return Subject.callAs(kerberosSubject,
-                        (Callable<WebFetchResponse>) () -> executeRequest(
-                                execRequest,
-                                ctx, req,
-                                responseDoc,
-                                method));
-            }
-            return executeRequest(
-                    execRequest, ctx, req, responseDoc,
-                    method);
-
+        } catch (ProcessingHaltedException e) {
+            throw e;
         } catch (Exception e) {
             analyseException(e);
             //MAYBE set exception on response instead?
@@ -310,6 +294,55 @@ public class HttpClientFetcher
                             + doc.getReference(),
                     e);
         }
+    }
+
+    private static Properties copyOf(Properties meta) {
+        var copy = new Properties();
+        meta.forEach((k, v) -> copy.put(k, new ArrayList<>(v)));
+        return copy;
+    }
+
+    private WebFetchResponse prepareAndExecute(
+            WebFetchRequest req,
+            String requestReference,
+            HttpMethod method,
+            Doc responseDoc) throws Exception {
+
+        //--- Prepare the request ----------------------------------------------
+
+        LOG.debug("Fetching: {}", requestReference);
+
+        var request = ApacheHttpUtil.createUriRequest(
+                requestReference, method);
+        var ctx = HttpClientContext.create();
+        // auth cache
+        ctx.setAuthCache(authCache);
+        // user token
+        if (userToken != null) {
+            ctx.setUserToken(userToken);
+        }
+
+        if (!configuration.isETagDisabled()) {
+            ApacheHttpUtil.setRequestIfNoneMatch(
+                    request,
+                    req.getCrawlDocContext());
+        }
+        if (!configuration.isIfModifiedSinceDisabled()) {
+            ApacheHttpUtil.setRequestIfModifiedSince(
+                    request,
+                    req.getCrawlDocContext());
+        }
+
+        // Execute the method.
+        if (kerberosSubject != null) {
+            return Subject.callAs(kerberosSubject,
+                    (Callable<WebFetchResponse>) () -> executeRequest(
+                            request,
+                            ctx, req,
+                            responseDoc,
+                            method));
+        }
+        return executeRequest(request, ctx, req, responseDoc, method);
     }
 
     private WebFetchResponse executeRequest(
@@ -429,7 +462,11 @@ public class HttpClientFetcher
                 && HttpAuthMethod.FORM == configuration
                         .getAuthentication()
                         .getMethod()) {
-            authenticateUsingForm(httpClient);
+            formLogin = new FormLoginSession(
+                    configuration.getAuthentication(),
+                    () -> authenticateUsingForm(httpClient),
+                    crawler);
+            formLogin.start();
         }
     }
 
@@ -583,6 +620,11 @@ public class HttpClientFetcher
                     configuration.getAuthentication());
         } catch (IOException | URISyntaxException e) {
             analyseException(e);
+            // Stops the crawler before it processes anything: crawling
+            // without being logged in could have every document behind
+            // the login deleted or overwritten.
+            LOG.error("Could not perform FORM-based authentication: {}",
+                    e.getMessage());
             throw new CrawlerException(
                     "Could not perform FORM-based authentication.",
                     e);
