@@ -226,6 +226,9 @@ Selected event name constants on `CrawlerEvent`:
 | `CRAWLER_CRAWL_BEGIN` | Crawl is about to begin |
 | `CRAWLER_CRAWL_END` | Crawl completed normally |
 | `CRAWLER_ERROR` | An error occurred in the crawler |
+| `CRAWLER_DELETION_LIMIT_REACHED` | A deletion was refused for exceeding `maxDeletions` or `maxDeletionsPercent`; the crawler stops |
+| `CRAWLER_START_REFERENCE_FAILED` | A start reference could not be read and `stopOnStartReferenceFailure` is set; the crawler stops |
+| `START_REFERENCE_REDIRECT_CHANGED` | (Web) A start reference now redirects differently than last session and `stopOnStartReferenceRedirectChange` is set; the crawler stops |
 | `DOCUMENT_FETCHED` | A document was successfully fetched |
 | `DOCUMENT_IMPORTED` | The Importer pipeline completed for a document |
 | `DOCUMENT_PROCESSED` | A document finished processing (success or not) |

@@ -20,6 +20,7 @@ import java.util.HashSet;
 import java.util.Optional;
 
 import com.norconex.commons.lang.bean.BeanUtil;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.doc.operations.spoil.SpoiledReferenceStrategy;
 import com.norconex.crawler.core.event.CrawlerEvent;
 import com.norconex.crawler.core.ledger.CrawlerEntry;
@@ -31,7 +32,49 @@ import lombok.extern.slf4j.Slf4j;
 @Slf4j
 final class ProcessFinalize {
 
+    private static final String ATTR_START_REFERENCE_FAILED =
+            "start-reference-failed";
+
     private ProcessFinalize() {
+    }
+
+    // A start reference that cannot be read leaves nothing to discover
+    // documents from: rather than having them all deleted, stop the crawler
+    // when configured to, leaving the start reference to be tried again
+    // when the crawl session resumes.
+    private static void haltIfStartReferenceFailed(ProcessContext ctx) {
+        var session = ctx.crawlSession();
+        var entry = ctx.docContext().getCurrentCrawlEntry();
+        var outcome = entry.getProcessingOutcome();
+        if (!entry.isStartReference()
+                || !session.getCrawlContext().getCrawlConfig()
+                        .isStopOnStartReferenceFailure()
+                || !(ProcessingOutcome.NOT_FOUND.equals(outcome)
+                        || ProcessingOutcome.BAD_STATUS.equals(outcome)
+                        || ProcessingOutcome.ERROR.equals(outcome))) {
+            return;
+        }
+        var msg = """
+                Start reference "%s" could not be read (%s). The crawler \
+                stops rather than treating the documents it leads to as \
+                gone (stopOnStartReferenceFailure=true). The next run \
+                resumes the crawl session, trying it again.\
+                """.formatted(entry.getReference(), outcome);
+        if (session.getCrawlRunAttributes().setStringIfAbsent(
+                ATTR_START_REFERENCE_FAILED, msg)) {
+            LOG.error(msg);
+            session.fire(CrawlerEvent.builder()
+                    .name(CrawlerEvent.CRAWLER_START_REFERENCE_FAILED)
+                    .crawlSession(session)
+                    .source(session)
+                    .crawlEntry(entry)
+                    .message(msg)
+                    .build());
+        } else {
+            LOG.debug(msg);
+        }
+        session.requestStop();
+        throw new ProcessingHaltedException(msg);
     }
 
     static void execute(ProcessContext ctx) {
@@ -74,6 +117,9 @@ final class ProcessFinalize {
             currentEntry.setProcessingOutcome(ProcessingOutcome.BAD_STATUS);
         }
 
+        //--- Stop when a start reference failed, if so configured ------------
+        haltIfStartReferenceFailed(ctx);
+
         try {
 
             // important to call this before copying properties further down
@@ -104,6 +150,9 @@ final class ProcessFinalize {
 
             dealWithBadState(ctx);
 
+        } catch (ProcessingHaltedException e) {
+            // Left unfinished, for the crawl session to resume with it.
+            throw e;
         } catch (Exception e) {
             LOG.error(
                     "Could not finalize processing of: {} ({})",
@@ -113,6 +162,8 @@ final class ProcessFinalize {
         //--- Settle what becomes of its children ------------------------------
         try {
             settleChildren(ctx);
+        } catch (ProcessingHaltedException e) {
+            throw e;
         } catch (Exception e) {
             LOG.error(
                     "Could not settle the children of: {} ({})",
@@ -122,6 +173,10 @@ final class ProcessFinalize {
         //--- Mark reference as Processed --------------------------------------
         try {
             currentEntry.setProcessingStatus(ProcessingStatus.PROCESSED);
+            // Queued for deletion or not, it is dealt with: its outcome says
+            // what became of it. Kept, the flag would have it deleted again
+            // if ever queued from the baseline of a later crawl session.
+            currentEntry.setDeleted(false);
             recordOutcome(ctx, inProcess, isClaimedDoc);
             markReferenceVariationsAsProcessed(ctx);
 

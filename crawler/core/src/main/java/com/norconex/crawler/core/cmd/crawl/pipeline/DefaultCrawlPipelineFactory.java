@@ -74,7 +74,7 @@ public class DefaultCrawlPipelineFactory implements CrawlerPipelineFactory {
             steps.add(new RequeueOrphansForDeletionStep(
                     "queueOrphansForDeletion"));
             steps.add(new CrawlerProcessStep(STEP_DELETE_ORPHANS,
-                    ProcessQueueAction.DELETE_ALL)
+                    ProcessQueueAction.DELETE_ORPHANS)
                             .setDistributed(true));
         } else if (orphStrategy == OrphansStrategy.PROCESS) {
             steps.add(new RequeueOrphansForProcessingStep(

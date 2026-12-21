@@ -75,7 +75,10 @@ Reads `startReferences` and pushes each one through the
 in a cluster — the queue has to exist before anyone can work it.
 
 Skipped when a session is being resumed: the queue is restored from the ledger
-instead, so a resumed session never re-reads `startReferences`.
+instead. The exception is a session whose start references were not all
+queued (e.g., the crawler was stopped while queueing them, or a start sitemap
+could not be read with `stopOnStartSitemapFailure` set): they are queued again,
+references already known being ignored.
 
 ### Crawl documents
 
@@ -89,8 +92,12 @@ standalone and a clustered run.
 ### Orphan handling
 
 An **orphan** is a document present in the previous crawl session but not reached
-in this one — typically because nothing links to it any more. This stage runs
-when the session reaches its end, so a run that stops early never gets here.
+in this one — typically because nothing links to it any more. That is only
+evidence it is gone once the session has looked everywhere, so orphans are
+dealt with only when the session completes. Nothing happens to them in a run
+that ends early: one that reached `maxDocuments` or `maxCrawlDuration`, was
+stopped, left references in the queue, or could not queue all its start
+references. The next run resumes the session.
 What happens next is set by `orphansStrategy`:
 
 | Strategy | Effect |
@@ -98,6 +105,11 @@ What happens next is set by `orphansStrategy`:
 | `IGNORE` | Leave them alone. The session ends after the main crawl. |
 | `DELETE` | Requeue them, then send a delete to every committer. |
 | `PROCESS` | Requeue them and crawl them again, in case they are still live. |
+
+Only the orphans queued for deletion are deleted: whatever else may be in the
+queue is crawled. When `maxDeletions` or `maxDeletionsPercent` is set and
+deleting the orphans would exceed it, none are deleted and the crawler stops
+(see [deletion limits](#deletion-limits)).
 
 Orphan requeueing is skipped entirely on an incremental session configured with
 `changeDiscovery: SOURCE_DELTA`, because in that mode the absence of a
@@ -123,6 +135,32 @@ whose parent is nowhere in the ledger can never be made again, and is deleted.
 Ledgers written before this was kept do not know their parts, so the first
 incremental session after an upgrade treats them as it used to: reset the crawl
 state to have them known.
+
+### Deletion limits
+
+Something wrong with a source can look like documents having been removed: a
+site returning errors or "not found" during an outage, a sitemap that cannot be
+read, a share that is not mounted. To keep that from emptying a repository, set
+`maxDeletions` (a number) or `maxDeletionsPercent` (of the documents processed by
+the previous session). Every deletion request counts, whatever its reason
+(orphans, spoiled references, rejected documents), across all the runs of a
+crawl session.
+
+When the next deletion would exceed the limit, it is not sent: the crawler logs
+an error, fires `CRAWLER_DELETION_LIMIT_REACHED` and stops. The session stays
+incomplete, and the next run stops again for as long as the limit is exceeded.
+Once you have confirmed the deletions are legitimate, raise the limit and run
+the crawler again.
+
+When the source is reached through a few start references (a home page, a root
+folder), you can also have the crawler stop as soon as one of them cannot be
+read, with `stopOnStartReferenceFailure`. It then logs an error, fires
+`CRAWLER_START_REFERENCE_FAILED` and stops, deleting nothing; the next run
+tries again. The web crawler can also stop when a start reference now redirects
+differently than in the previous session (a site moved to a new domain, a
+login no longer accepted), with `stopOnStartReferenceRedirectChange`. For a
+start sitemap, the web crawler's `GenericSitemapResolver` has
+`stopOnStartSitemapFailure`.
 
 ## The queue pipeline
 

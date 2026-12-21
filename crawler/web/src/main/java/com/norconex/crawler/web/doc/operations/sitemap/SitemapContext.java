@@ -18,6 +18,7 @@ package com.norconex.crawler.web.doc.operations.sitemap;
 import java.util.function.Consumer;
 
 import com.norconex.crawler.core.fetch.Fetcher;
+import com.norconex.crawler.core.session.CrawlerSession;
 import com.norconex.crawler.web.ledger.WebCrawlerEntry;
 
 import lombok.Builder;
@@ -32,4 +33,14 @@ public class SitemapContext {
     private final String location;
     private final Fetcher fetcher;
     private final Consumer<WebCrawlerEntry> urlConsumer;
+    /**
+     * The crawl session, or {@code null} when resolving outside of one.
+     */
+    private final CrawlerSession crawlSession;
+    /**
+     * Whether the sitemap is one of the configured start sitemaps, or one
+     * they point to (a sitemap index child), as opposed to one discovered
+     * while crawling.
+     */
+    private final boolean startSitemap;
 }

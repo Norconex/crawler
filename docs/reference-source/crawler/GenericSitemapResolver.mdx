@@ -20,3 +20,11 @@ Parses and processes sitemap XML files to extract URLs for crawling. Supports le
 ### lenient
 
 When enabled, the sitemap parser is more tolerant of sitemaps that do not strictly conform to the sitemap protocol specification.
+
+### stopOnStartSitemapFailure
+
+Whether to stop the crawler when a start sitemap, or a sitemap it points to, cannot be read: a response other than 200 (404 included), an error fetching it, or invalid content. Default is `false`: the error is logged and the crawl goes on without the URLs of that sitemap.
+
+Consider enabling it when your crawl relies on sitemaps to find its documents, and especially when `orphansStrategy` is `DELETE`. Otherwise, a sitemap that cannot be read once (e.g., a 503 response during a deployment) has all its documents deleted as orphans when the crawl completes. Stopping the crawler leaves the crawl session incomplete, so orphans are not dealt with, and the next run resumes it, reading the start sitemaps again.
+
+Sitemaps discovered while crawling (e.g., from `robots.txt`) are not concerned. Either way, a `SITEMAP_RESOLVE_ERROR` event is fired when a sitemap cannot be read.

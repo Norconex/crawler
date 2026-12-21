@@ -36,7 +36,11 @@ public class RefListEnqueuer implements ReferenceEnqueuer {
                 break;
             }
             if (StringUtils.isNotBlank(ref)) {
-                ctx.queue(ref);
+                var entry = ctx.getCrawlSession().getCrawlContext()
+                        .createCrawlEntry(ref);
+                entry.setDepth(0);
+                entry.setStartReference(true);
+                ctx.queue(entry);
                 cnt++;
             }
         }

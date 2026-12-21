@@ -31,6 +31,7 @@ import com.norconex.crawler.web.doc.operations.sitemap.SitemapRecord;
 import com.norconex.crawler.web.ledger.WebCrawlerEntry;
 import com.norconex.importer.doc.Doc;
 
+import lombok.Getter;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
@@ -42,6 +43,12 @@ class SitemapParser {
 
     private final boolean lenient;
     private final AtomicBoolean stopping;
+    /**
+     * The error that ended the parsing before the end of the sitemap, if
+     * any: what was read up to it was still handed over.
+     */
+    @Getter
+    private Exception error;
 
     List<SitemapRecord> parse(
             Doc sitemapDoc, Consumer<WebCrawlerEntry> urlConsumer) {
@@ -71,10 +78,12 @@ class SitemapParser {
                         }
                     });
         } catch (XmlException e) {
+            error = e;
             LOG.error("Cannot fetch sitemap: {} -- Likely an invalid sitemap "
                     + "XML format causing a parsing error (actual error:{}).",
                     location, e.getMessage());
         } catch (IOException e) {
+            error = e;
             LOG.error("Cannot fetch sitemap: {} ({})",
                     location, e.getMessage(), e);
         }

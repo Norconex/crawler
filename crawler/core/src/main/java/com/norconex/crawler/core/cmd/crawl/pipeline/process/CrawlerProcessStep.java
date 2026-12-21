@@ -24,6 +24,7 @@ import org.apache.commons.collections4.CollectionUtils;
 
 import com.norconex.crawler.core.cluster.pipeline.BaseStep;
 import com.norconex.crawler.core.cluster.pipeline.Step;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.doc.CrawlerDocContext;
 import com.norconex.crawler.core.doc.CrawlerDocMetaConstants;
 import com.norconex.crawler.core.event.CrawlerEvent;
@@ -46,11 +47,26 @@ import lombok.extern.slf4j.Slf4j;
 public class CrawlerProcessStep extends BaseStep {
 
     /**
-     * What to do with ALL current entries in the queue.
+     * What the queue is processed for. Either way, an entry is only deleted
+     * when it was queued for deletion ({@link CrawlerEntry#isDeleted()}),
+     * and crawled otherwise.
      */
     public enum ProcessQueueAction {
-        CRAWL_ALL, DELETE_ALL
+        /** Crawling, within the configured limits. */
+        CRAWL_ALL,
+        /**
+         * Deleting orphans queued for deletion, regardless of maximum
+         * documents or crawl duration. Skipped when none were queued.
+         */
+        DELETE_ORPHANS
     }
+
+    /**
+     * Run attribute holding how many orphans were queued for deletion in
+     * this run, for the step deleting them to know whether to run at all.
+     */
+    public static final String ATTR_ORPHANS_QUEUED_FOR_DELETION =
+            "orphans-queued-for-deletion";
 
     private final ProcessQueueAction queueAction;
     private BatchDispatcher batchDispatcher;
@@ -71,6 +87,14 @@ public class CrawlerProcessStep extends BaseStep {
         sessionRef.set(session);
         var ctx = session.getCrawlContext();
         if (isStopRequested()) {
+            return;
+        }
+        if (queueAction == ProcessQueueAction.DELETE_ORPHANS
+                && session.getCrawlRunAttributes().getInteger(
+                        ATTR_ORPHANS_QUEUED_FOR_DELETION) <= 0) {
+            // What the queue holds was not queued for deletion: there is
+            // nothing for this step to do.
+            LOG.info("No orphans were queued for deletion.");
             return;
         }
         LOG.info("Processing crawler queue...");
@@ -179,7 +203,7 @@ public class CrawlerProcessStep extends BaseStep {
         try {
             var activityChecker = new CrawlerActivityChecker(
                     session,
-                    queueAction == ProcessQueueAction.DELETE_ALL);
+                    queueAction == ProcessQueueAction.DELETE_ORPHANS);
             while (!isStopRequested() && slot.isOwnedByCurrentThread()) {
                 if (!activityChecker.canContinue()) {
                     LOG.trace("[{}] processQueue(threadIndex={}) "
@@ -287,9 +311,17 @@ public class CrawlerProcessStep extends BaseStep {
                         .build());
             }
 
-            if (activityChecker.isDeleting()) {
+            // Only what was queued for deletion is deleted. Anything else is
+            // what a crawl left unvisited: deleting it would wipe documents
+            // that may well still exist.
+            if (currentEntry.isDeleted()) {
                 ProcessDelete.execute(docProcessCtx);
             } else {
+                if (activityChecker.isDeleting()) {
+                    LOG.warn("Reference not queued for deletion found while "
+                            + "deleting orphans; crawling it instead: {}",
+                            currentEntry.getReference());
+                }
                 ProcessUpsert.execute(docProcessCtx);
             }
 
@@ -303,6 +335,12 @@ public class CrawlerProcessStep extends BaseStep {
                         .build());
             }
             return true;
+        } catch (ProcessingHaltedException e) {
+            // Logged already. Left in PROCESSING state, for the crawl session
+            // to resume with it.
+            LOG.debug("Not processed further: {}", e.getMessage());
+            docProcessCtx.finalized(true);
+            return false;
         } catch (Exception e) {
             if (inProcess != null && inProcess.isTimedOut()) {
                 // Given up on: recorded as such already. Most likely what
@@ -335,14 +373,20 @@ public class CrawlerProcessStep extends BaseStep {
                 return false;
             }
         } finally {
-            ProcessFinalize.execute(docProcessCtx);
-            if (inProcess != null) {
-                slot.clearCurrent(inProcess);
-                inProcess.end();
-                if (inProcess.isTimedOut()) {
-                    // The interrupt meant for this document must not cut
-                    // short the next one.
-                    Thread.interrupted();
+            try {
+                ProcessFinalize.execute(docProcessCtx);
+            } catch (ProcessingHaltedException e) {
+                LOG.debug("Not finalized: {}", e.getMessage());
+                docProcessCtx.finalized(true);
+            } finally {
+                if (inProcess != null) {
+                    slot.clearCurrent(inProcess);
+                    inProcess.end();
+                    if (inProcess.isTimedOut()) {
+                        // The interrupt meant for this document must not cut
+                        // short the next one.
+                        Thread.interrupted();
+                    }
                 }
             }
         }
@@ -398,7 +442,12 @@ public class CrawlerProcessStep extends BaseStep {
                                 .getCurrentCrawlEntry())
                         .exception(e)
                         .build());
-        ProcessFinalize.execute(docProcessCtx);
+        try {
+            ProcessFinalize.execute(docProcessCtx);
+        } catch (ProcessingHaltedException halted) {
+            // Logged already, and the crawler is stopping.
+            return stopTheCrawler;
+        }
 
         // Rethrow exception if we want the crawler to stop
         var exceptionClasses = crawlCtx.getCrawlConfig()

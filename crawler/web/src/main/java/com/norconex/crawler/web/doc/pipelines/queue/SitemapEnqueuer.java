@@ -60,6 +60,8 @@ public class SitemapEnqueuer implements ReferenceEnqueuer {
                             .getFetcher())
                     .location(url)
                     .urlConsumer(urlConsumer)
+                    .crawlSession(queueInitCtx.getCrawlSession())
+                    .startSitemap(true)
                     .build());
         }
         if (urlCount.get() > 0) {

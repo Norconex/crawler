@@ -14,6 +14,8 @@
  */
 package com.norconex.crawler.core.cmd.crawl.pipeline.process;
 
+import com.norconex.crawler.core.cmd.crawl.DeletionGuard;
+import com.norconex.crawler.core.cmd.crawl.DeletionLimitException;
 import com.norconex.crawler.core.ledger.ProcessingOutcome;
 
 import lombok.extern.slf4j.Slf4j;
@@ -37,6 +39,14 @@ final class ProcessDelete {
         if (!ctx.childrenHandled()) {
             ProcessChildren.deleteAll(ctx.crawlSession(),
                     ctx.docContext().getPreviousCrawlEntry());
+        }
+        // Last, so what it contained is not counted against the limit
+        // without being deleted first.
+        var ref = ctx.docContext().getReference();
+        if (!DeletionGuard.tryAcquire(
+                ctx.crawlSession(), 1, "the deletion of " + ref)) {
+            throw new DeletionLimitException(
+                    "Deletion limit reached, not deleting: " + ref);
         }
         // Event triggered by service
         ctx.crawlSession().getCrawlContext().getCommitterService()

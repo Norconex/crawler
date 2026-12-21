@@ -17,6 +17,7 @@ package com.norconex.crawler.core.cmd.crawl.pipeline.orphans;
 import org.apache.commons.lang3.mutable.MutableLong;
 
 import com.norconex.crawler.core.cluster.pipeline.BaseStep;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.cmd.crawl.pipeline.process.ProcessChildren;
 import com.norconex.crawler.core.doc.pipelines.queue.QueuePipelineContext;
 import com.norconex.crawler.core.ledger.CrawlerEntry;
@@ -34,8 +35,6 @@ public class RequeueOrphansForProcessingStep extends BaseStep {
         super(id);
     }
 
-    // returns the type of processing we do on orphans, or null if there
-    // is nothing to do
     @Override
     public void execute(CrawlerSession session) {
         var ctx = session.getCrawlContext();
@@ -45,9 +44,7 @@ public class RequeueOrphansForProcessingStep extends BaseStep {
             LOG.info("There are no orphans to process.");
             return;
         }
-        if (ctx.getCrawlEntryLedger().isMaxDocsProcessedReached()) {
-            LOG.info("Max documents reached. Not reprocessing orphans. "
-                    + "Run the crawler again to resume.");
+        if (!OrphanSweepGuard.canSweep(session)) {
             return;
         }
         LOG.info("Queueing orphan references for processing...");
@@ -66,6 +63,8 @@ public class RequeueOrphansForProcessingStep extends BaseStep {
                 return;
             }
             entry.setOrphan(true);
+            // Crawled again, not deleted, whatever became of it before.
+            entry.setDeleted(false);
             ctx.getDocPipelines()
                     .getQueuePipeline()
                     .accept(new QueuePipelineContext(session, entry));
@@ -73,8 +72,14 @@ public class RequeueOrphansForProcessingStep extends BaseStep {
         });
 
         // Not while going through the baseline: deleting takes them out of it.
-        dangling.forEach(
-                child -> ProcessChildren.deleteDangling(session, child));
+        try {
+            dangling.forEach(
+                    child -> ProcessChildren.deleteDangling(session, child));
+        } catch (ProcessingHaltedException e) {
+            // Logged already, and the crawler is stopping.
+            LOG.debug("Not all dangling children deleted: {}",
+                    e.getMessage());
+        }
         LOG.info("{} orphan references queued for processing.", count);
     }
 }

@@ -140,6 +140,19 @@ class FsDeleteRejectedTest {
     }
 
     @Test
+    void rejectionsAreDeletedInEveryCrawlSession_notOnlyTheFirst()
+            throws Exception {
+        // Sending them was once done "once per session" with a marker that
+        // outlived the session, so only the first session ever sent any.
+        var first = crawl(true, false, ".*/b\\.txt");
+        assertThat(names(first)).containsExactly("b.txt");
+
+        Files.writeString(data.resolve("c.txt"), "ccc");
+        var second = crawl(true, false, ".*/c\\.txt");
+        assertThat(names(second)).containsExactly("c.txt");
+    }
+
+    @Test
     void whatIsStillReadIsNeverDeleted() throws Exception {
         crawl(false, false, null);
         Files.writeString(data.resolve("c.txt"), "ccc");

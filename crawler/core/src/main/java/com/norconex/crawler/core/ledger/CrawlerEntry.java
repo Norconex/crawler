@@ -95,7 +95,17 @@ public class CrawlerEntry implements Serializable {
     @ToString.Exclude
     private transient Charset charset;
     private boolean orphan;
+    /**
+     * Whether this entry was queued for deletion (e.g., an orphan): processing
+     * it deletes it rather than crawl it. Cleared once it was processed.
+     */
     private boolean deleted;
+    /**
+     * Whether this entry was queued from the crawler configured start
+     * references list ({@code startReferences}), or is where one of them
+     * redirected to.
+     */
+    private boolean startReference;
     private String reference;
 
     /**

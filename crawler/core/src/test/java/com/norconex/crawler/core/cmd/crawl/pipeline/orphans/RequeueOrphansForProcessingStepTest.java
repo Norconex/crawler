@@ -28,6 +28,7 @@ import java.util.function.Consumer;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.Timeout;
 
+import com.norconex.crawler.core.CrawlerConfig;
 import com.norconex.crawler.core.context.CrawlerContext;
 import com.norconex.crawler.core.doc.pipelines.CrawlerDocPipelines;
 import com.norconex.crawler.core.doc.pipelines.queue.QueuePipeline;
@@ -35,6 +36,7 @@ import com.norconex.crawler.core.doc.pipelines.queue.QueuePipelineContext;
 import com.norconex.crawler.core.ledger.CrawlerEntry;
 import com.norconex.crawler.core.ledger.CrawlerEntryLedger;
 import com.norconex.crawler.core.session.CrawlerSession;
+import com.norconex.crawler.core.session.CrawlerState;
 
 /**
  * Tests for {@link RequeueOrphansForProcessingStep}.
@@ -52,6 +54,11 @@ class RequeueOrphansForProcessingStepTest {
         when(crawlContext.getCrawlEntryLedger()).thenReturn(ledger);
         when(crawlContext.getDocPipelines()).thenReturn(docPipelines);
         when(docPipelines.getQueuePipeline()).thenReturn(queuePipeline);
+        when(crawlContext.getCrawlConfig()).thenReturn(new CrawlerConfig());
+        // A crawl session that completed: everything queued was visited.
+        when(session.getCrawlState()).thenReturn(CrawlerState.RUNNING);
+        when(session.isStartRefsAllQueued()).thenReturn(true);
+        when(ledger.isQueuedEntryEmpty()).thenReturn(true);
         return session;
     }
 
@@ -69,17 +76,47 @@ class RequeueOrphansForProcessingStepTest {
     }
 
     @Test
-    void maxDocsReached_doesNotQueueAnything() {
+    void runStoppedEarly_doesNotQueueAnything() {
+        // Reaching max documents or max duration marks the run as stopped.
         var ledger = mock(CrawlerEntryLedger.class);
         var queuePipeline = mock(QueuePipeline.class);
         when(ledger.getBaselineCount()).thenReturn(5L);
-        when(ledger.isMaxDocsProcessedReached()).thenReturn(true);
 
         var session = buildSession(ledger, queuePipeline);
-        var step = new RequeueOrphansForProcessingStep("step-id");
-        step.execute(session);
+        when(session.getCrawlState()).thenReturn(CrawlerState.STOPPED);
+        new RequeueOrphansForProcessingStep("step-id").execute(session);
 
         verify(queuePipeline, never()).accept(any());
+        verify(ledger, never()).forEachBaseline(any());
+    }
+
+    @Test
+    void anOrphanOnceDeleted_isQueuedToBeCrawled_notDeleted() {
+        // The baseline keeps what a previous session did with an entry. One
+        // deleted as an orphan back then, now reprocessed, must be crawled.
+        var ledger = mock(CrawlerEntryLedger.class);
+        var queuePipeline = mock(QueuePipeline.class);
+        var entry = new CrawlerEntry("ref-a");
+        entry.setDeleted(true);
+        var processed = new ArrayList<CrawlerEntry>();
+        when(ledger.getBaselineCount()).thenReturn(1L);
+        doAnswer(inv -> {
+            Consumer<CrawlerEntry> consumer = inv.getArgument(0);
+            consumer.accept(entry);
+            return null;
+        }).when(ledger).forEachBaseline(any());
+        doAnswer(inv -> {
+            QueuePipelineContext ctx = inv.getArgument(0);
+            processed.add(ctx.getCrawlEntry());
+            return null;
+        }).when(queuePipeline).accept(any());
+
+        new RequeueOrphansForProcessingStep("step-id").execute(
+                buildSession(ledger, queuePipeline));
+
+        assertThat(processed).singleElement()
+                .matches(CrawlerEntry::isOrphan)
+                .matches(e -> !e.isDeleted());
     }
 
     @Test
@@ -90,7 +127,6 @@ class RequeueOrphansForProcessingStepTest {
         var entry2 = new CrawlerEntry("ref-2");
 
         when(ledger.getBaselineCount()).thenReturn(2L);
-        when(ledger.isMaxDocsProcessedReached()).thenReturn(false);
         doAnswer(inv -> {
             Consumer<CrawlerEntry> consumer = inv.getArgument(0);
             consumer.accept(entry1);
@@ -114,7 +150,6 @@ class RequeueOrphansForProcessingStepTest {
         var processed = new ArrayList<CrawlerEntry>();
 
         when(ledger.getBaselineCount()).thenReturn(2L);
-        when(ledger.isMaxDocsProcessedReached()).thenReturn(false);
         doAnswer(inv -> {
             Consumer<CrawlerEntry> consumer = inv.getArgument(0);
             consumer.accept(entry1);

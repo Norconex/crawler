@@ -101,6 +101,16 @@ One or more link extractors responsible for identifying URLs in crawled document
 
 The maximum amount of time a crawler is allowed to run. A zero or negative value means unlimited. Default is zero (unlimited).
 
+### maxDeletions
+
+Maximum number of deletion requests the crawler may send to committers in one crawl session, whatever the reason: orphans, spoiled references (e.g., not found), rejected documents, and what they contained. A crawl session lasts from the start of a crawl to its completion, however many runs it takes, so resuming it in several runs does not get around the limit.
+
+When the next deletion would exceed it, that deletion is not sent and the crawler stops, logging an error and firing a `CRAWLER_DELETION_LIMIT_REACHED` event. When the orphans to delete would exceed it on their own, none of them are deleted. The next run resumes the crawl session and stops again for as long as the limit is exceeded: once you have confirmed the deletions are legitimate, raise the limit and run the crawler again. Default is -1 (unlimited).
+
+### maxDeletionsPercent
+
+Same as `maxDeletions`, as a percentage (0 to 100) of the references the crawler knew about when the crawl session began, that is, those processed by the previous crawl session. For example, `10` allows deleting no more than 10% of the documents processed last time. Has no effect on a first crawl session, having nothing to compare with. When both are set, the lowest limit applies. Default is -1 (unlimited).
+
 ### maxDepth
 
 The maximum crawl depth, representing how many link-levels away from a start URL the crawler will follow. Default is `-1` (unlimited).
@@ -221,6 +231,14 @@ One or more sitemap XML URLs to use as starting points for crawling. The sitemap
 ### stopOnExceptions
 
 A list of fully qualified exception class names which, when encountered, will stop the crawler.
+
+### stopOnStartReferenceFailure
+
+Whether to stop the crawler when one of the `startReferences` cannot be read: it is not found, or answers with a bad status or an error (e.g., a web site home page that is down, or a root folder on a share that is no longer mounted). With nothing to discover documents from, every document below it would otherwise look gone, and could be deleted as a "not found" spoiled reference or as an orphan. A start reference that a filter rejects does not stop the crawler. When it happens, the crawler logs an error, fires a `CRAWLER_START_REFERENCE_FAILED` event and stops, deleting nothing. The next run resumes the crawl session and tries the start reference again. Applies only to the `startReferences` list (and where those redirect), not to references from files, providers or sitemaps. Default is `false`.
+
+### stopOnStartReferenceRedirectChange
+
+Whether to stop the crawler when one of the `startReferences` now redirects differently than it did in the previous crawl session: it served a page and now redirects, or it now redirects somewhere else. This is typical of a site moved to a new domain, or of a site behind a login whose credentials no longer work. Either way, every document from the previous crawl session could otherwise be deleted: a redirected page is a spoiled reference, and pages no longer reached are orphans. When it happens, the crawler logs an error, fires a `START_REFERENCE_REDIRECT_CHANGED` event and stops, deleting nothing. The next run resumes the crawl session and stops again for as long as the redirect stays. If the change is legitimate, update your start references (or disable this option for one crawl session). A start reference that keeps redirecting to the same place, or a first crawl session, does not stop the crawler. Default is `false`.
 
 ### urlNormalizers
 

@@ -15,10 +15,12 @@
 package com.norconex.crawler.web.doc.pipelines.importer.stages;
 
 import java.time.ZonedDateTime;
+import java.util.Objects;
 
 import org.apache.commons.lang3.StringUtils;
 
 import com.norconex.crawler.core.CrawlerException;
+import com.norconex.crawler.core.cmd.crawl.ProcessingHaltedException;
 import com.norconex.crawler.core.doc.pipelines.importer.ImporterPipelineContext;
 import com.norconex.crawler.core.doc.pipelines.importer.stages.AbstractImporterStage;
 import com.norconex.crawler.core.event.CrawlerEvent;
@@ -28,20 +30,27 @@ import com.norconex.crawler.core.fetch.FetchUtil;
 import com.norconex.crawler.core.ledger.ProcessingOutcome;
 import com.norconex.crawler.web.doc.WebDocMetadata;
 import com.norconex.crawler.web.doc.pipelines.importer.WebImporterPipelineUtil;
+import com.norconex.crawler.web.event.WebCrawlerEvent;
 import com.norconex.crawler.web.fetch.HttpMethod;
 import com.norconex.crawler.web.fetch.WebFetchRequest;
 import com.norconex.crawler.web.fetch.WebFetchResponse;
 import com.norconex.crawler.web.ledger.WebCrawlerEntry;
+import com.norconex.crawler.web.util.Web;
 import com.norconex.importer.doc.DocMetaConstants;
 
 import lombok.NonNull;
+import lombok.extern.slf4j.Slf4j;
 
 /**
  * <p>Fetches (i.e. download for processing) a document and/or its metadata
  * (HTTP response headers) depending on supplied {@link HttpMethod}.</p>
  * @since 3.0.0 (Merge of former metadata and document fetcher stages).
  */
+@Slf4j
 public class HttpFetchStage extends AbstractImporterStage {
+
+    private static final String ATTR_START_REFERENCE_REDIRECT_CHANGED =
+            "start-reference-redirect-changed";
 
     public HttpFetchStage(@NonNull FetchDirective fetchDirective) {
         super(fetchDirective);
@@ -121,6 +130,8 @@ public class HttpFetchStage extends AbstractImporterStage {
         var redirectURL = response.getRedirectTarget();
 
         if (StringUtils.isNotBlank(redirectURL)) {
+            haltIfStartReferenceRedirectChanged(
+                    pipeCtx, webEntry, previousEntry, redirectURL);
             WebImporterPipelineUtil.queueRedirectURL(
                     pipeCtx, response, redirectURL);
             return false;
@@ -173,5 +184,62 @@ public class HttpFetchStage extends AbstractImporterStage {
         return FetchUtil.shouldContinueOnBadStatus(
                 crawlContext, originalOutcome,
                 getFetchDirective());
+    }
+
+    // A start reference that served a page last time and now redirects, or
+    // now redirects elsewhere, is typical of a site moved to a new domain or
+    // of a login no longer accepted: when so configured, stop rather than
+    // have what it led to deleted. The entry is left unfinished, for the
+    // crawl session to try it again when it resumes.
+    private static void haltIfStartReferenceRedirectChanged(
+            ImporterPipelineContext pipeCtx,
+            WebCrawlerEntry entry,
+            WebCrawlerEntry previousEntry,
+            String redirectURL) {
+        var session = pipeCtx.getCrawlSession();
+        if (!entry.isStartReference() || previousEntry == null
+                || !Web.config(session.getCrawlContext())
+                        .isStopOnStartReferenceRedirectChange()) {
+            return;
+        }
+        // The previous outcome alone is not enough: a redirect may have
+        // been recorded as DELETED since (its deletion sent), so its
+        // recorded target is what is compared.
+        var prevOutcome = previousEntry.getProcessingOutcome();
+        var prevTarget = previousEntry.getRedirectTarget();
+        String before;
+        if (prevOutcome != null && prevOutcome.isGoodState()) {
+            before = "did not redirect";
+        } else if (StringUtils.isNotBlank(prevTarget)) {
+            if (Objects.equals(prevTarget, redirectURL)) {
+                return;
+            }
+            before = "redirected to \"%s\"".formatted(prevTarget);
+        } else {
+            // Nothing reliable to compare with (e.g., it failed).
+            return;
+        }
+        var msg = """
+                Start reference "%s" now redirects to "%s", while it %s \
+                in the previous crawl session. The crawler stops rather \
+                than treating the documents it led to as gone \
+                (stopOnStartReferenceRedirectChange=true). If this change \
+                is legitimate, update your start references.\
+                """.formatted(entry.getReference(), redirectURL, before);
+        if (session.getCrawlRunAttributes().setStringIfAbsent(
+                ATTR_START_REFERENCE_REDIRECT_CHANGED, msg)) {
+            LOG.error(msg);
+            session.fire(CrawlerEvent.builder()
+                    .name(WebCrawlerEvent.START_REFERENCE_REDIRECT_CHANGED)
+                    .crawlSession(session)
+                    .source(session)
+                    .crawlEntry(entry)
+                    .message(msg)
+                    .build());
+        } else {
+            LOG.debug(msg);
+        }
+        session.requestStop();
+        throw new ProcessingHaltedException(msg);
     }
 }
