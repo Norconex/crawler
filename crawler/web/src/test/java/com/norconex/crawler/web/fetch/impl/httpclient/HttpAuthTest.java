@@ -49,7 +49,7 @@ import com.norconex.crawler.web.mocks.MockWebsite;
 
 @MockServerSettings
 @Timeout(60)
-class HttpAuthIT {
+class HttpAuthTest {
 
     private final String loginFormPath = "/loginForm.html";
     private final String loginFormActionPath = "/loginFormAction";
