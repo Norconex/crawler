@@ -47,14 +47,50 @@
     <Logger name="CommitterEvent" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
+    <Logger name="CommitterServiceEvent" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
     
 
-    <!-- Specific Events -->
+    <!-- Specific Events
+         Every event is listed so you can pick the ones to log. INFO shows an
+         event; WARN (the level of its event type above) keeps it quiet. -->
 
+    <!-- Crawler events -->
+    <Logger name="CrawlerEvent.CRAWLER_RUN_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_RUN_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_SESSION_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_SESSION_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_COMMAND_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_COMMAND_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_CRAWL_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_CRAWL_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
     <Logger name="CrawlerEvent.CRAWLER_STOP_REQUEST_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.CRAWLER_STOP_REQUEST_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_CLEAN_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.CRAWLER_CLEAN_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.CRAWLER_STORE_EXPORT_BEGIN" level="INFO" additivity="false">
@@ -72,48 +108,19 @@
     <Logger name="CrawlerEvent.CRAWLER_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    
-    <Logger name="CrawlerEvent.CRAWLER_INIT_BEGIN" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_DELETION_LIMIT_REACHED" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_INIT_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_RUN_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_RUN_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_RUN_THREAD_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_RUN_THREAD_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_CLEAN_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_CLEAN_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-
-    <Logger name="CrawlerEvent.REJECTED_ROBOTS_TXT" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.REJECTED_ROBOTS_META_NOINDEX" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.REJECTED_NONCANONICAL" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.REJECTED_REDIRECTED" level="WARN" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_START_REFERENCE_FAILED" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.REJECTED_FILTER" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.REJECTED_UNMODIFIED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_DUPLICATE" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.REJECTED_PREMATURE" level="INFO" additivity="false">
@@ -128,25 +135,97 @@
     <Logger name="CrawlerEvent.REJECTED_TOO_DEEP" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CrawlerEvent.URLS_EXTRACTED" level="WARN" additivity="false">
+    <Logger name="CrawlerEvent.REJECTED_IMPORT" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CrawlerEvent.DOCUMENT_FETCHED" level="WARN" additivity="false">
+    <Logger name="CrawlerEvent.REJECTED_ERROR" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_ACL" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.DOCUMENT_QUEUED" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_METADATA_FETCHED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_FETCHED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_PROCESSING_BEGIN" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_PREIMPORTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_IMPORTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_POSTIMPORTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_PROCESSING_END" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_FINALIZING_BEGIN" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.DOCUMENT_FINALIZING_END" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
     <Logger name="CrawlerEvent.DOCUMENT_PROCESSED" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CrawlerEvent.DOCUMENT_COMMITTED_UPSERT" level="INFO" additivity="false">
+
+    <!-- Web crawler events -->
+    <Logger name="CrawlerEvent.FETCHED_ROBOTS_TXT" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CrawlerEvent.DOCUMENT_COMMITTED_DELETE" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.REJECTED_ROBOTS_TXT" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.EXTRACTED_ROBOTS_META" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_ROBOTS_META_NOINDEX" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_NONCANONICAL" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_REDIRECTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.REJECTED_OUT_OF_SCOPE" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.URLS_EXTRACTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.URLS_POST_IMPORTED" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.SITEMAP_RESOLVE_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.SITEMAP_RESOLVE_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.SITEMAP_RESOLVE_ERROR" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CrawlerEvent.START_REFERENCE_REDIRECT_CHANGED" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
 
+    <!-- Importer events -->
+    <Logger name="ImporterEvent.IMPORTER_INIT_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="ImporterEvent.IMPORTER_INIT_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
     <Logger name="ImporterEvent.IMPORTER_HANDLER_BEGIN" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
@@ -156,44 +235,51 @@
     <Logger name="ImporterEvent.IMPORTER_HANDLER_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
+    <Logger name="ImporterEvent.IMPORTER_HANDLER_CONDITION_TRUE" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="ImporterEvent.IMPORTER_HANDLER_CONDITION_FALSE" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="ImporterEvent.IMPORTER_PARSER_BEGIN" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="ImporterEvent.IMPORTER_PARSER_END" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
     <Logger name="ImporterEvent.IMPORTER_PARSER_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
 
-    <Logger name="CommitterEvent.COMMITTER_ACCEPT_ERROR" level="INFO" additivity="false">
+    <!-- Committer events -->
+    <Logger name="CommitterEvent.COMMITTER_INIT_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_ACCEPT_NO" level="WARN" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_INIT_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterEvent.COMMITTER_INIT_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CommitterEvent.COMMITTER_ACCEPT_YES" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_BATCH_BEGIN" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_ACCEPT_NO" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_BATCH_END" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_ACCEPT_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_BATCH_ERROR" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_UPSERT_BEGIN" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLEAN_BEGIN" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_UPSERT_END" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLEAN_END" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_UPSERT_WITHHELD" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLEAN_ERROR" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLOSE_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLOSE_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CommitterEvent.COMMITTER_CLOSE_ERROR" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_UPSERT_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CommitterEvent.COMMITTER_DELETE_BEGIN" level="WARN" additivity="false">
@@ -205,22 +291,63 @@
     <Logger name="CommitterEvent.COMMITTER_DELETE_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_INIT_BEGIN" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_BATCH_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_INIT_END" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_BATCH_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_INIT_ERROR" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_BATCH_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_UPSERT_BEGIN" level="WARN" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_CLOSE_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_UPSERT_END" level="WARN" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_CLOSE_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CommitterEvent.COMMITTER_UPSERT_ERROR" level="INFO" additivity="false">
+    <Logger name="CommitterEvent.COMMITTER_CLOSE_ERROR" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterEvent.COMMITTER_CLEAN_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterEvent.COMMITTER_CLEAN_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterEvent.COMMITTER_CLEAN_ERROR" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+
+    <!-- Committer service events -->
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_INIT_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_INIT_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_UPSERT_BEGIN" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_UPSERT_END" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_DELETE_BEGIN" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_DELETE_END" level="WARN" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_CLEAN_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_CLEAN_END" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_BEGIN" level="INFO" additivity="false">
+      <AppenderRef ref="Console"/>
+    </Logger>
+    <Logger name="CommitterServiceEvent.COMMITTER_SERVICE_CLOSE_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
 
