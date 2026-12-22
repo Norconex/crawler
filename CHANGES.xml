@@ -7,6 +7,14 @@
   </properties>
   <body>
 
+    <release version="3.2.1" date="2026-12-22"
+            description="Maintenance release.">
+      <action dev="essiembre" type="fix">
+        Includes the Collector Core fix that prevents orphans from being
+        deleted when a crawl did not complete (orphansStrategy DELETE).
+      </action>
+    </release>
+
     <release version="3.2.0" date="2026-08-31" description="Minor release.">
       <action dev="essiembre" type="update">
         Minimum Java version is now 17.
