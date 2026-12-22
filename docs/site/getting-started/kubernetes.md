@@ -27,7 +27,8 @@ data:
     numThreads: 2
     committers:
       - class: ElasticsearchCommitter
-        nodes: [http://elasticsearch:9200]
+        nodes:
+          - http://elasticsearch:9200
         indexName: example-docs
 ---
 # Keeps the crawl data between runs.
@@ -62,9 +63,9 @@ spec:
               image: norconex/crawler-web:<your-version>
               env:
                 # Location of the config file.
-                - name: COLLECTOR_CONFIG_DIR
+                - name: CRAWLER_CONFIG_DIR
                   value: /config
-                - name: COLLECTOR_CONFIG_FILE
+                - name: CRAWLER_CONFIG_FILE
                   value: crawl.yaml
               volumeMounts:
                 - name: config
@@ -83,7 +84,7 @@ spec:
 ## Configuration
 
 The image starts the crawler with the file
-`${COLLECTOR_CONFIG_DIR}/${COLLECTOR_CONFIG_FILE}`. Mount the `ConfigMap`
+`${CRAWLER_CONFIG_DIR}/${CRAWLER_CONFIG_FILE}`. Mount the `ConfigMap`
 anywhere and point the two variables at it.
 
 ## Crawl data
@@ -118,56 +119,26 @@ fails at startup with an error such as `MVStoreException: The file is locked`.
 
 ## Metrics for Prometheus
 
-The crawler exposes its counters over JMX when it is started with
-`-DenableJMX=true`. To get them into Prometheus, load the
-[Prometheus JMX exporter](https://github.com/prometheus/jmx_exporter) as a Java
-agent. The image does not include the agent, so an init container downloads it.
-
-Add the exporter rules to the `ConfigMap`:
+The Docker image bundles the
+[Prometheus JMX exporter](https://github.com/prometheus/jmx_exporter) with
+default rules for the crawler counters. Set `CRAWLER_METRICS_PORT` to turn it
+on. Add this to the container of the `CronJob`:
 
 ```yaml
-  metrics.yaml: |
-    lowercaseOutputName: true
-    includeObjectNames: ["com.norconex.*:*"]
-    rules:
-      - pattern: 'com\.norconex\.crawler\.core\.context\.CrawlerContext<.*crawler="?([^",]+)"?.*><>(Queued|Processing|Processed|Baseline)Count'
-        name: norconex_crawler_$2
-        labels: { crawler: "$1" }
-        type: GAUGE
-      - pattern: 'com\.norconex\.crawler\.core\.context\.CrawlerContext<.*crawler="?([^",]+)"?, key=([^>,]+)><>EventCounts'
-        name: norconex_crawler_events
-        labels: { crawler: "$1", event: "$2" }
-        type: COUNTER
+              env:
+                - name: CRAWLER_METRICS_PORT
+                  value: "9404"
+              ports:
+                - name: metrics
+                  containerPort: 9404
 ```
 
-And add this to the pod template of the `CronJob`:
+and this to the pod template metadata, so a `PodMonitor` can find it:
 
 ```yaml
         metadata:
           labels:
             app: example-docs-crawler
-        spec:
-          initContainers:
-            - name: metrics
-              image: curlimages/curl:8.24.0
-              command: [curl, -fsSLo, /metrics/agent.jar, https://github.com/prometheus/jmx_exporter/releases/download/1.7.0/jmx_prometheus_javaagent-1.7.0.jar]
-              volumeMounts:
-                - name: metrics
-                  mountPath: /metrics
-          containers:
-            - name: crawler
-              env:
-                - name: JAVA_TOOL_OPTIONS
-                  value: -DenableJMX=true -javaagent:/metrics/agent.jar=9404:/config/metrics.yaml
-              ports:
-                - name: metrics
-                  containerPort: 9404
-              volumeMounts:
-                - name: metrics
-                  mountPath: /metrics
-          volumes:
-            - name: metrics
-              emptyDir: {}
 ```
 
 The pod then serves these metrics on port `9404` at `/metrics` for as long as

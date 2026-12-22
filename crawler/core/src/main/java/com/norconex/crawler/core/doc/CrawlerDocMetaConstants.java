@@ -47,7 +47,7 @@ public final class CrawlerDocMetaConstants {
     //    /**
     //     * A document ACL if ACL extraction is supported.
     //    //     */
-    //    public static final String COLLECTOR_ACL = PREFIX + "acl";
+    //    public static final String CRAWLER_ACL = PREFIX + "acl";
 
     /**
      * Boolean flag indicating whether a document is new to the crawler that

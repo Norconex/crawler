@@ -64,7 +64,7 @@ If you prefer running with Docker, mount your config and logs, then run:
 docker run --rm \
   -v "${PWD}:/opt/norconex/crawler/configs" \
   -v "${PWD}/logs:/opt/norconex/crawler/logs" \
-  -e COLLECTOR_CONFIG_FILE=my-web-crawl.yaml \
+  -e CRAWLER_CONFIG_FILE=my-web-crawl.yaml \
   norconex/crawler-web:latest
 ```
 

@@ -227,6 +227,15 @@ jobs:
             -DoutputDirectory="$PWD/target/docker-context/playwright-libs"
           test -f "target/docker-context/playwright-libs/playwright-${PW_VERSION}.jar"
 
+      - name: Add the Prometheus JMX exporter
+        if: steps.ctx.outputs.mode != 'skip'
+        run: |
+          JMX_EXPORTER_VERSION=1.7.0
+          mkdir -p target/docker-context/metrics
+          cp .github/docker/metrics/* target/docker-context/metrics/
+          curl -fsSL -o target/docker-context/metrics/jmx_prometheus_javaagent.jar \
+            "https://github.com/prometheus/jmx_exporter/releases/download/${JMX_EXPORTER_VERSION}/jmx_prometheus_javaagent-${JMX_EXPORTER_VERSION}.jar"
+
       # ── Build and push by digest ────────────────────────────────────────────
       # No tags here: the image is pushed untagged to each registry and tagged
       # by the merge job once both platforms exist.

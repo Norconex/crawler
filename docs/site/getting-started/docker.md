@@ -55,7 +55,7 @@ current pre-release tag — the [download page](/download) always shows it.
 docker run --rm \
   -v "${PWD}:/opt/norconex/crawler/configs" \
   -v "${PWD}/logs:/opt/norconex/crawler/logs" \
-  -e COLLECTOR_CONFIG_FILE=my-web-crawl.yaml \
+  -e CRAWLER_CONFIG_FILE=my-web-crawl.yaml \
   norconex/crawler-web:latest
 ```
 
@@ -65,7 +65,7 @@ docker run --rm \
 docker run --rm \
   -v "${PWD}:/opt/norconex/crawler/configs" \
   -v "${PWD}/logs:/opt/norconex/crawler/logs" \
-  -e COLLECTOR_CONFIG_FILE=my-fs-crawl.yaml \
+  -e CRAWLER_CONFIG_FILE=my-fs-crawl.yaml \
   norconex/crawler-fs:latest
 ```
 
@@ -80,7 +80,7 @@ services:
   crawler-web:
     image: norconex/crawler-web:latest
     environment:
-      COLLECTOR_CONFIG_FILE: my-web-crawl.yaml
+      CRAWLER_CONFIG_FILE: my-web-crawl.yaml
     volumes:
       - ./configs:/opt/norconex/crawler/configs
       - ./logs:/opt/norconex/crawler/logs
@@ -101,7 +101,7 @@ services:
   crawler-fs:
     image: norconex/crawler-fs:latest
     environment:
-      COLLECTOR_CONFIG_FILE: my-fs-crawl.yaml
+      CRAWLER_CONFIG_FILE: my-fs-crawl.yaml
     volumes:
       - ./configs:/opt/norconex/crawler/configs
       - ./logs:/opt/norconex/crawler/logs
@@ -149,7 +149,7 @@ services:
     depends_on:
       - selenium
     environment:
-      COLLECTOR_CONFIG_FILE: my-web-crawl.yaml
+      CRAWLER_CONFIG_FILE: my-web-crawl.yaml
     volumes:
       - ./configs:/opt/norconex/crawler/configs
       - ./logs:/opt/norconex/crawler/logs
@@ -203,7 +203,7 @@ services:
       - selenium-hub
       - selenium-node-chromium
     environment:
-      COLLECTOR_CONFIG_FILE: my-web-crawl.yaml
+      CRAWLER_CONFIG_FILE: my-web-crawl.yaml
     volumes:
       - ./configs:/opt/norconex/crawler/configs
       - ./logs:/opt/norconex/crawler/logs
@@ -223,6 +223,17 @@ Run:
 ```bash
 docker compose -f docker-compose.web-playwright-grid.yml up
 ```
+
+## Environment variables
+
+| Variable | Description |
+| --- | --- |
+| `CRAWLER_CONFIG_DIR` | Directory holding the configuration file (default `/opt/norconex/crawler/configs`) |
+| `CRAWLER_CONFIG_FILE` | Configuration file name (default `crawler-config.xml`) |
+| `CRAWLER_LOG_DIR` | Log directory (default `/opt/norconex/crawler/logs`) |
+| `CRAWLER_METRICS_PORT` | When set, enables JMX and serves Prometheus metrics at `/metrics` on this port |
+| `CRAWLER_METRICS_RULES` | Your own JMX exporter rules file, replacing the bundled one |
+| `CRAWLER_ENABLE_JMX` | Set to `true` to enable JMX without the Prometheus exporter |
 
 ## Committers in Docker vs ZIP
 

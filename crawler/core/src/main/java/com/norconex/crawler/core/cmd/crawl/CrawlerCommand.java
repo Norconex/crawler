@@ -45,20 +45,33 @@ import lombok.extern.slf4j.Slf4j;
 public class CrawlerCommand implements Command {
 
     public static final String SYS_PROP_ENABLE_JMX = "enableJMX";
+    public static final String ENV_VAR_ENABLE_JMX = "CRAWLER_ENABLE_JMX";
     private final AtomicBoolean pendingLoggerStopped = new AtomicBoolean();
     private final CrawlerPipelineFactory pipelineFactory;
+
+    /**
+     * Whether JMX is enabled: the <code>enableJMX</code> system property or
+     * the <code>CRAWLER_ENABLE_JMX</code> environment variable is
+     * <code>true</code>.
+     * @param envValue value of the environment variable, or {@code null}
+     */
+    static boolean isJmxEnabled(String envValue) {
+        return Boolean.getBoolean(SYS_PROP_ENABLE_JMX)
+                || Boolean.parseBoolean(envValue);
+    }
 
     @Override
     public void execute(CrawlerSession session) {
         var ctx = session.getCrawlContext();
 
         pendingLoggerStopped.set(false); // just in case
-        if (Boolean.getBoolean(SYS_PROP_ENABLE_JMX)) {
+        if (isJmxEnabled(System.getenv(ENV_VAR_ENABLE_JMX))) {
             CrawlerMetricsJMX.register(ctx);
             LOG.info("JMX support enabled.");
         } else {
             LOG.info("JMX support disabled. To enable, set -DenableJMX=true "
-                    + "system property as a JVM argument.");
+                    + "system property as a JVM argument, or the "
+                    + ENV_VAR_ENABLE_JMX + " environment variable to true.");
         }
 
         Thread.currentThread().setName(ctx.getId() + "/CRAWL");

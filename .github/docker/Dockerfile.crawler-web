@@ -3,10 +3,10 @@ FROM eclipse-temurin:21-jre-alpine
 ARG VERSION=edge
 
 ENV NORCONEX_HOME=/opt/norconex \
-    COLLECTOR_HOME=/opt/norconex/crawler \
-    COLLECTOR_CONFIG_DIR=/opt/norconex/crawler/configs \
-    COLLECTOR_LOG_DIR=/opt/norconex/crawler/logs \
-    COLLECTOR_CONFIG_FILE=crawler-config.xml \
+    CRAWLER_HOME=/opt/norconex/crawler \
+    CRAWLER_CONFIG_DIR=/opt/norconex/crawler/configs \
+    CRAWLER_LOG_DIR=/opt/norconex/crawler/logs \
+    CRAWLER_CONFIG_FILE=crawler-config.xml \
     PATH="/opt/norconex/crawler:$PATH"
 
 RUN apk add --no-cache unzip
@@ -16,17 +16,20 @@ WORKDIR ${NORCONEX_HOME}
 # Extract the crawler distribution; the ZIP contains a single top-level directory.
 COPY crawler.zip .
 RUN unzip -q crawler.zip -d /tmp/crawler-dist \
-    && mv /tmp/crawler-dist/nx-crawler-* ${COLLECTOR_HOME} \
-    && chmod +x ${COLLECTOR_HOME}/crawl-web.* \
+    && mv /tmp/crawler-dist/nx-crawler-* ${CRAWLER_HOME} \
+    && chmod +x ${CRAWLER_HOME}/crawl-web.* \
     && rm -rf /tmp/crawler-dist crawler.zip
 
 # Committer JARs — all bundled; unused committers are dormant via lazy classloading.
-COPY committers/ ${COLLECTOR_HOME}/lib/
+COPY committers/ ${CRAWLER_HOME}/lib/
 
 # WebDriver / remote Selenium Grid usage requires no browser installed here.
 # See the sample docker-compose.yml in the project docs for a Selenium Grid setup.
 
+# Optional Prometheus metrics, enabled by CRAWLER_METRICS_PORT.
+COPY --chmod=755 metrics/ /opt/norconex/metrics/
+
 VOLUME ["/opt/norconex/crawler/configs", "/opt/norconex/crawler/logs"]
 
-ENTRYPOINT ["sh", "-c", \
-    "exec crawl-web.sh start -c \"${COLLECTOR_CONFIG_DIR}/${COLLECTOR_CONFIG_FILE}\" \"$@\"", "--"]
+ENTRYPOINT ["/opt/norconex/metrics/entrypoint.sh", "sh", "-c", \
+    "exec crawl-web.sh start -c \"${CRAWLER_CONFIG_DIR}/${CRAWLER_CONFIG_FILE}\" \"$@\"", "--"]
