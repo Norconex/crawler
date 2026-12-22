@@ -78,7 +78,7 @@ If you prefer running with Docker, mount your config and logs, then run:
 docker run --rm \
   -v "${PWD}:/opt/norconex/crawler/configs" \
   -v "${PWD}/logs:/opt/norconex/crawler/logs" \
-  -e COLLECTOR_CONFIG_FILE=my-fs-crawl.yaml \
+  -e CRAWLER_CONFIG_FILE=my-fs-crawl.yaml \
   norconex/crawler-fs:latest
 ```
 

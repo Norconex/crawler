@@ -43,7 +43,8 @@ bundled browser.
 |---|---|
 | Config directory | `/opt/norconex/crawler/configs` (volume) |
 | Log directory | `/opt/norconex/crawler/logs` (volume) |
-| Config file | `crawler-config.xml`, override with `-e COLLECTOR_CONFIG_FILE=...` |
+| Config file | `crawler-config.xml`, override with `-e CRAWLER_CONFIG_FILE=...` |
+| Prometheus metrics | Set `-e CRAWLER_METRICS_PORT=9404` to serve metrics at `/metrics` |
 | Browsers | `/opt/norconex/browsers` (`PLAYWRIGHT_BROWSERS_PATH`) |
 
 ## Notes

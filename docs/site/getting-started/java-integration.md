@@ -116,7 +116,8 @@ public class MyCrawlerApp {
 :::info[JMX Events]
 The crawler can also expose live data via JMX to facilitate integration
 with monitoring tools such as [Prometheus](https://prometheus.io/). To enable
-it, pass the JVM argument `-DenableJMX=true`.
+it, pass the JVM argument `-DenableJMX=true`, or set the environment
+variable `CRAWLER_ENABLE_JMX=true`.
 :::
 
 ## Stopping a running crawl

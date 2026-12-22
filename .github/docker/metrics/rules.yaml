@@ -1,0 +1,13 @@
+# Default Prometheus JMX exporter rules, used when CRAWLER_METRICS_PORT is set.
+# Override with CRAWLER_METRICS_RULES pointing to your own file.
+lowercaseOutputName: true
+includeObjectNames: ["com.norconex.*:*"]
+rules:
+  - pattern: 'com\.norconex\.crawler\.core\.context\.CrawlerContext<.*crawler="?([^",]+)"?.*><>(Queued|Processing|Processed|Baseline)Count'
+    name: norconex_crawler_$2
+    labels: { crawler: "$1" }
+    type: GAUGE
+  - pattern: 'com\.norconex\.crawler\.core\.context\.CrawlerContext<.*crawler="?([^",]+)"?, key=([^>,]+)><>EventCounts'
+    name: norconex_crawler_events
+    labels: { crawler: "$1", event: "$2" }
+    type: COUNTER

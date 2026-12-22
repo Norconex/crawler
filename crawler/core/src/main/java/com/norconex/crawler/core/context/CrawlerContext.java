@@ -76,6 +76,10 @@ import lombok.extern.slf4j.Slf4j;
  * <pre>
  *     -DenableJMX=true
  * </pre>
+ * <p>
+ * Alternatively, set the <code>CRAWLER_ENABLE_JMX</code> environment variable
+ * to <code>true</code>, which is handy in containers.
+ * </p>
  */
 @EqualsAndHashCode
 @Getter

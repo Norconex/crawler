@@ -211,6 +211,25 @@ class CrawlerCommandTest {
                 pipelineManager, pipeline);
     }
 
+    @ParameterizedTest
+    @CsvSource(
+        {
+                "true,true", "TRUE,true", "false,false", "yes,false",
+                "'',false"
+        }
+    )
+    void testJmxEnabledFromEnvVar(String envValue, boolean expected) {
+        org.assertj.core.api.Assertions
+                .assertThat(CrawlerCommand.isJmxEnabled(envValue))
+                .isEqualTo(expected);
+    }
+
+    @Test
+    void testJmxDisabledWhenEnvVarMissing() {
+        org.assertj.core.api.Assertions
+                .assertThat(CrawlerCommand.isJmxEnabled(null)).isFalse();
+    }
+
     private record Fixture(
             CrawlerCommand command,
             CrawlerSession session,
