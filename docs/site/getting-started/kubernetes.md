@@ -5,7 +5,11 @@ title: Kubernetes
 # Run Norconex Crawler on Kubernetes
 
 The official [Docker image](./docker.md) can run as a Kubernetes `CronJob`.
-Here is a setup for a web crawler that runs every night.
+Here is a setup for a web crawler that runs every night. Replace
+`<your-version>` with an image tag from the
+[Docker page](./docker.md#tags-and-release-channels).
+
+_Originally contributed by [Mark Massoud](https://github.com/markmssd)._
 
 ## Example
 
@@ -55,7 +59,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: crawler
-              image: norconex/crawler-web:4.0.0-beta.2
+              image: norconex/crawler-web:<your-version>
               env:
                 # Location of the config file.
                 - name: COLLECTOR_CONFIG_DIR
