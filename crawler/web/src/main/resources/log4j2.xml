@@ -38,9 +38,6 @@
     </Logger>
 
     <!-- Events Types -->
-    <Logger name="CollectorEvent" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
     <Logger name="CrawlerEvent" level="WARN" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
@@ -54,37 +51,25 @@
 
     <!-- Specific Events -->
 
-    <Logger name="CollectorEvent.COLLECTOR_RUN_BEGIN" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STOP_REQUEST_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_RUN_END" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STOP_REQUEST_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STOP_BEGIN" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STORE_EXPORT_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STOP_END" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STORE_EXPORT_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_CLEAN_BEGIN" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STORE_IMPORT_BEGIN" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_CLEAN_END" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_STORE_IMPORT_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STORE_EXPORT_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STORE_EXPORT_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STORE_IMPORT_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_STORE_IMPORT_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CollectorEvent.COLLECTOR_ERROR" level="INFO" additivity="false">
+    <Logger name="CrawlerEvent.CRAWLER_ERROR" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     
@@ -104,12 +89,6 @@
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.CRAWLER_RUN_THREAD_END" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_STOP_BEGIN" level="INFO" additivity="false">
-      <AppenderRef ref="Console"/>
-    </Logger>
-    <Logger name="CrawlerEvent.CRAWLER_STOP_END" level="INFO" additivity="false">
       <AppenderRef ref="Console"/>
     </Logger>
     <Logger name="CrawlerEvent.CRAWLER_CLEAN_BEGIN" level="INFO" additivity="false">

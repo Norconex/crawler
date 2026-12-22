@@ -27,7 +27,8 @@ data:
     numThreads: 2
     committers:
       - class: ElasticsearchCommitter
-        nodes: [http://elasticsearch:9200]
+        nodes:
+          - http://elasticsearch:9200
         indexName: example-docs
 ---
 # Keeps the crawl data between runs.
