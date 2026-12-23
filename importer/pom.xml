@@ -428,6 +428,7 @@
           <argLine>
             ${jacocoArgLine}
             --add-opens java.base/java.util=ALL-UNNAMED
+            --add-exports java.base/jdk.internal.misc=ALL-UNNAMED
           </argLine>
         </configuration>
       </plugin>

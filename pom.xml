@@ -1039,6 +1039,7 @@
               -Xmx512m
               -Djava.net.preferIPv4Stack=true
               -Dio.netty.tryReflectionSetAccessible=true
+              --add-exports java.base/jdk.internal.misc=ALL-UNNAMED
             </argLine>
             <forkCount>1</forkCount>
             <forkedProcessTimeoutInSeconds>1800</forkedProcessTimeoutInSeconds>
@@ -1058,6 +1059,7 @@
               -Xmx512m
               -Djava.net.preferIPv4Stack=true
               -Dio.netty.tryReflectionSetAccessible=true
+              --add-exports java.base/jdk.internal.misc=ALL-UNNAMED
             </argLine>
             <forkCount>1</forkCount>
             <forkedProcessTimeoutInSeconds>1800</forkedProcessTimeoutInSeconds>
