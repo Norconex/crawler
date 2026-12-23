@@ -117,8 +117,8 @@ public enum WebDriverBrowser {
                 options.setPageLoadStrategy(PageLoadStrategy.EAGER);
 
                 var profile = options.getProfile();
-                profile.setAcceptUntrustedCertificates(true);
-                profile.setAssumeUntrustedCertificateIssuer(false);
+                // Replaces the removed FirefoxProfile certificate setters.
+                options.setAcceptInsecureCerts(true);
                 profile.setPreference("devtools.console.stdout.content", true);
                 profile.setPreference(
                         "browser.privatebrowsing.autostart",
@@ -148,8 +148,7 @@ public enum WebDriverBrowser {
                 // Fix bug with firefox where request/response filters are not
                 // triggered properly unless dealing with firefox profile
                 var profile = ((FirefoxOptions) options).getProfile();
-                profile.setAcceptUntrustedCertificates(true);
-                profile.setAssumeUntrustedCertificateIssuer(true);
+                ((FirefoxOptions) options).setAcceptInsecureCerts(true);
                 profile.setPreference("network.proxy.http", host.getName());
                 profile.setPreference("network.proxy.http_port",
                         host.getPort());

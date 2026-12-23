@@ -54,7 +54,6 @@ import com.norconex.crawler.core.util.ScopedThreadFactoryCreator;
 import com.norconex.importer.Importer;
 import com.norconex.importer.doc.Doc;
 
-import lombok.Builder;
 import lombok.EqualsAndHashCode;
 import lombok.Getter;
 import lombok.NonNull;
@@ -84,7 +83,7 @@ import lombok.extern.slf4j.Slf4j;
 @EqualsAndHashCode
 @Getter
 @Slf4j
-@Builder(builderClassName = "Builder", toBuilder = true)
+@lombok.Builder(builderClassName = "Builder", toBuilder = true)
 @NonNull
 public class CrawlerContext implements Closeable {
 

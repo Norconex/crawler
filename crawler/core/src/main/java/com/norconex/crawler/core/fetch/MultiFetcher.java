@@ -38,7 +38,7 @@ import lombok.extern.slf4j.Slf4j;
  * fetcher succeeds in fetching a resource.
  */
 @Slf4j
-@Builder(builderClassName = "Builder", buildMethodName = "build")
+@lombok.Builder(builderClassName = "Builder", buildMethodName = "build")
 public class MultiFetcher implements Fetcher {
 
     private final List<? extends Fetcher> fetchers;
