@@ -31,17 +31,17 @@
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>
     <shared-resources.include>scripts/**</shared-resources.include>
 
-    <awssdk.version>2.46.9</awssdk.version>
-    <azure-storage-blob.version>12.35.0</azure-storage-blob.version>
-    <azure-storage-file-datalake.version>12.28.0</azure-storage-file-datalake.version>
+    <awssdk.version>2.61.4</awssdk.version>
+    <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
+    <azure-storage-file-datalake.version>12.30.3</azure-storage-file-datalake.version>
     <commons-net.version>3.13.0</commons-net.version>
     <ftp-fs.version>3.3</ftp-fs.version>
     <ftpserver.version>1.2.1</ftpserver.version>
-    <mina.version>2.2.8</mina.version>
-    <google-cloud-nio.version>0.133.0</google-cloud-nio.version>
+    <mina.version>2.2.10</mina.version>
+    <google-cloud-nio.version>0.146.0</google-cloud-nio.version>
     <jcifs-ng.version>2.1.10</jcifs-ng.version>
     <jna.version>5.19.1</jna.version>
-    <log4j-over-slf4j.version>2.0.18</log4j-over-slf4j.version>
+    <log4j-over-slf4j.version>2.0.20</log4j-over-slf4j.version>
     <sftp-fs.version>3.3.2</sftp-fs.version>
 
     <!-- Distribution zip name; standard profile overrides to -standard. -->

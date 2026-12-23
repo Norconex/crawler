@@ -30,8 +30,8 @@
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>
 
     <google-cloudsearch.version>v1-rev20260610-2.0.0</google-cloudsearch.version>
-    <google-auth.version>1.48.0</google-auth.version>
-    <google-http-client-gson.version>2.1.0</google-http-client-gson.version>
+    <google-auth.version>1.61.0</google-auth.version>
+    <google-http-client-gson.version>2.2.1</google-http-client-gson.version>
     <google-http-client-test.version>1.47.0</google-http-client-test.version>
   </properties>
   <inceptionYear>2009</inceptionYear>

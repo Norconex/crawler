@@ -30,12 +30,12 @@
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>      
 
     <classgraph.version>4.8.181</classgraph.version>
-    <cxf.version>4.2.4</cxf.version>
+    <cxf.version>4.2.5</cxf.version>
     <h2.version>2.4.240</h2.version>
     <hazelcast.version>5.7.0</hazelcast.version>
     <jdom2.version>2.0.6.1</jdom2.version>
     <sulky-ulid.version>8.3.0</sulky-ulid.version>
-    <mvstore.version>2.4.240</mvstore.version>
+    <mvstore.version>2.5.252</mvstore.version>
     <!--
     <log4j.version>2.20.0</log4j.version>
     <slf4j.version>2.0.0-alpha1</slf4j.version>
@@ -226,7 +226,7 @@
     <dependency>
       <groupId>org.jdbi</groupId>
       <artifactId>jdbi3-core</artifactId>
-      <version>3.53.0</version>
+      <version>3.56.0</version>
     </dependency>
     
     <dependency>
