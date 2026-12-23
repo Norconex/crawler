@@ -41,7 +41,7 @@ import org.openqa.selenium.safari.SafariOptions;
 
 import com.norconex.commons.lang.net.Host;
 
-class WebDriverBrowserTest {
+public class WebDriverBrowserTest {
 
     // -------------------------------------------------------------------------
     // of(String)
@@ -363,7 +363,7 @@ class WebDriverBrowserTest {
         method.invoke(builder, arg);
     }
 
-    static class StubWebDriver implements WebDriver {
+    public static class StubWebDriver implements WebDriver {
         @Override
         public void get(String url) {
         }
@@ -427,7 +427,7 @@ class WebDriverBrowserTest {
         }
     }
 
-    static class StubOptionsWebDriver extends StubWebDriver {
+    public static class StubOptionsWebDriver extends StubWebDriver {
         public StubOptionsWebDriver(
                 WebDriverBrowser.CustomDriverOptions options) {
         }
