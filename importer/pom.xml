@@ -30,19 +30,19 @@
     <sonar.skip>false</sonar.skip>
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>      
       
-    <graalvm-js.version>25.0.3</graalvm-js.version>
+    <graalvm-js.version>25.6.5.1</graalvm-js.version>
     <jpeg2000-imageio.version>1.4.0</jpeg2000-imageio.version>
     <jython.version>2.7.3</jython.version>
     <luaj-jse.version>3.0.1</luaj-jse.version>
     <opencsv.version>5.12.0</opencsv.version>
     <poi.version>5.5.1</poi.version>
-    <tika.version>4.2.0</tika.version>
+    <tika.version>4.3.0</tika.version>
     <icu4j.version>76.1</icu4j.version>
     <ucar-jj2000.version>5.4</ucar-jj2000.version>
     <webp-imageio.version>0.1.6</webp-imageio.version>
     
     <!-- Managed -->
-    <cxf.version>4.2.4</cxf.version>
+    <cxf.version>4.2.5</cxf.version>
     <annotation-api.version>3.0.0</annotation-api.version>
     <jdom2.version>2.0.6.1</jdom2.version>
     
@@ -178,7 +178,7 @@
     <dependency>
       <groupId>org.apache.pdfbox</groupId>
       <artifactId>jbig2-imageio</artifactId>
-      <version>3.0.4</version>
+      <version>3.0.5</version>
     </dependency>
 
     <dependency>
