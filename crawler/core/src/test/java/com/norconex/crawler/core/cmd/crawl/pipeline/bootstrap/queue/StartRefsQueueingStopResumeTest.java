@@ -50,7 +50,7 @@ import com.norconex.crawler.core.test.CrawlerTestInstrument;
  * queueing {@value #STOP_AFTER} references until the stop has been sent.</p>
  */
 @Timeout(120)
-class StartRefsQueueingStopResumeTest {
+public class StartRefsQueueingStopResumeTest {
 
     private static final int REF_COUNT = 10;
     private static final int STOP_AFTER = 5;

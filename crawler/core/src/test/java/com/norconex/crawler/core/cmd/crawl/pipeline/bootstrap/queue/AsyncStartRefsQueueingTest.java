@@ -43,7 +43,7 @@ import com.norconex.crawler.core.test.CrawlerTestInstrument;
  * while a large sitemap is being fetched).
  */
 @Timeout(60)
-class AsyncStartRefsQueueingTest {
+public class AsyncStartRefsQueueingTest {
 
     /** Longer than the crawler's idle timeout plus its queueing wait. */
     private static final long PAUSE_MS = 4_000;
