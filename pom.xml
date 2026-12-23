@@ -74,7 +74,7 @@
     
     <!-- Other dependencies -->
     <ant.version>1.10.18</ant.version>
-    <h2.version>2.5.252</h2.version>
+    <h2.version>2.6.260</h2.version>
     <httpclient5.version>5.7</httpclient5.version>
     <jackson.version>3.3.1</jackson.version>
     <!-- Shared jackson-annotations pin (Jackson 2 AND Jackson 3 use this single 2.x
