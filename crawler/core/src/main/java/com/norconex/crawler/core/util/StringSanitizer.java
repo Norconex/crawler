@@ -14,13 +14,11 @@
  */
 package com.norconex.crawler.core.util;
 
-import lombok.Builder;
-
 //TODO nx commons lang?
 /**
  * Sanitizes a string by stripping all characters but those identified.
  */
-@Builder(builderClassName = "Builder")
+@lombok.Builder(builderClassName = "Builder")
 public final class StringSanitizer { //NOSONAR
 
     public static final StringSanitizer DEFAULT = StringSanitizer.builder()

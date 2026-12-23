@@ -34,14 +34,13 @@ import com.norconex.crawler.core.fetch.MultiFetcher.ResponseAggregator;
 import com.norconex.crawler.core.fetch.MultiFetcher.UnsuccessfulResponseFactory;
 import com.norconex.crawler.core.ledger.CrawlerEntry;
 
-import lombok.Builder;
 import lombok.Builder.Default;
 import lombok.Data;
 import lombok.Getter;
 import lombok.NonNull;
 import lombok.experimental.Accessors;
 
-@Builder(builderClassName = "Builder")
+@lombok.Builder(builderClassName = "Builder")
 @Getter
 @Accessors(fluent = true)
 @NonNull

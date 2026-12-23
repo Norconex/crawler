@@ -139,7 +139,9 @@ class PlaywrightFetcherConfigTest {
         org.assertj.core.api.Assertions.assertThat(opts.colorScheme)
                 .contains(com.microsoft.playwright.options.ColorScheme.DARK);
         org.assertj.core.api.Assertions
-                .assertThat(opts.httpCredentials.username).isEqualTo("me");
+                .assertThat(
+                        ((com.microsoft.playwright.options.HttpCredentials) opts.httpCredentials).username)
+                .isEqualTo("me");
         org.assertj.core.api.Assertions.assertThat(opts.extraHTTPHeaders)
                 .containsEntry("X-Test", "yes");
     }
