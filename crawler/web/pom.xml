@@ -31,7 +31,7 @@
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>      
     <shared-resources.include>scripts/**</shared-resources.include> 
       
-    <littleproxy.version>2.12.0</littleproxy.version>
+    <littleproxy.version>2.13.0</littleproxy.version>
 
     <playwright.version>1.66.1</playwright.version>
     <selenium.version>4.55.0</selenium.version>
