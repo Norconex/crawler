@@ -20,7 +20,36 @@ updates:
     directory: "/"
     schedule:
       interval: "daily"
+    # A dependency goes to the first group that matches it. Smaller groups
+    # keep one bad bump from blocking the others.
     groups:
+      jackson:
+        patterns:
+          - "com.fasterxml.jackson*"
+          - "tools.jackson*"
+        update-types:
+          - "minor"
+          - "patch"
+      graalvm:
+        patterns:
+          - "org.graalvm*"
+        update-types:
+          - "minor"
+          - "patch"
+      browser-automation:
+        patterns:
+          - "org.seleniumhq*"
+          - "com.microsoft.playwright*"
+        update-types:
+          - "minor"
+          - "patch"
+      build-tooling:
+        patterns:
+          - "org.projectlombok*"
+          - "org.apache.maven*"
+        update-types:
+          - "minor"
+          - "patch"
       maven-minor-patch:
         patterns:
           - "*"
