@@ -11,8 +11,9 @@ ENV NORCONEX_HOME=/opt/norconex \
     PLAYWRIGHT_BROWSERS_PATH=/opt/norconex/browsers \
     PATH="/opt/norconex/crawler:$PATH"
 
+# libatomic1: the Node.js runtime bundled with Playwright 1.66+ needs it.
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends unzip \
+    && apt-get install -y --no-install-recommends unzip libatomic1 \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR ${NORCONEX_HOME}
