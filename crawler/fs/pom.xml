@@ -31,7 +31,7 @@
     <sonar.projectKey>${project.groupId}:${project.artifactId}</sonar.projectKey>
     <shared-resources.include>scripts/**</shared-resources.include>
 
-    <awssdk.version>2.61.4</awssdk.version>
+    <awssdk.version>2.61.5</awssdk.version>
     <azure-storage-blob.version>12.37.3</azure-storage-blob.version>
     <azure-storage-file-datalake.version>12.30.3</azure-storage-file-datalake.version>
     <commons-net.version>3.13.0</commons-net.version>
