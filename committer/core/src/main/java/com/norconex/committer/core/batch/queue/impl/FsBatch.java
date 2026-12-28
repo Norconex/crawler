@@ -83,7 +83,11 @@ class FsBatch implements Iterable<CommitterRequest> {
         var targetDir = toDir.resolve(dir.getFileName());
         var it = zipIterator();
         while (it.hasNext()) {
-            FileUtil.moveFileToDir(it.next().toFile(), targetDir.toFile());
+            // Keep the sub-directories: file names repeat from one to another.
+            var file = it.next();
+            var target = targetDir.resolve(dir.relativize(file));
+            FileUtil.moveFileToDir(
+                    file.toFile(), target.getParent().toFile());
         }
     }
 

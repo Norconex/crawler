@@ -247,12 +247,16 @@ public class FsQueue implements CommitterQueue, Configurable<FsQueueConfig> {
                 }
             } catch (CommitterQueueException e) {
                 batchHadFailures = true;
-                attemptDocConsumed = reduceBatchSize(attemptDocConsumed);
-                if (attemptDocConsumed == -1) {
+                var smallerSize = reduceBatchSize(attemptDocConsumed);
+                if (smallerSize == -1) {
+                    // Only the requests of the failed batch are moved: when
+                    // errors are ignored, the others are still committed.
                     moveUnrecoverableBatchError(batch, e);
-                    break;
+                } else {
+                    attemptDocConsumed = smallerSize;
+                    batch = new FsBatch(
+                            streamFactory, dir, attemptDocConsumed);
                 }
-                batch = new FsBatch(streamFactory, dir, attemptDocConsumed);
             }
         }
 
