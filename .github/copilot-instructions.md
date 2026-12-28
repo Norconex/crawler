@@ -20,6 +20,7 @@ This is a Java-based Maven mono-repository containing the **Norconex Crawler v4 
 ### Committer Modules (Data Output)
 - **committer/core** - Base committer functionality
 - **committer/elasticsearch** - Elasticsearch integration
+- **committer/http** - Generic HTTP endpoint integration
 - **committer/solr** - Apache Solr integration  
 - **committer/sql** - SQL database integration
 - **committer/neo4j** - Neo4j graph database integration

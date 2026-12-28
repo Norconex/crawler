@@ -210,6 +210,11 @@
     </dependency>
     <dependency>
       <groupId>com.norconex.crawler</groupId>
+      <artifactId>nx-committer-http</artifactId>
+      <version>${project.parent.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.norconex.crawler</groupId>
       <artifactId>nx-committer-solr</artifactId>
       <version>${project.parent.version}</version>
     </dependency>

@@ -1,4 +1,4 @@
-/* Copyright 2020-2024 Norconex Inc.
+/* Copyright 2020-2026 Norconex Inc.
  *
  * Licensed under the Apache License, Version 2.0 (the "License");
  * you may not use this file except in compliance with the License.
@@ -83,7 +83,11 @@ class FsBatch implements Iterable<CommitterRequest> {
         var targetDir = toDir.resolve(dir.getFileName());
         var it = zipIterator();
         while (it.hasNext()) {
-            FileUtil.moveFileToDir(it.next().toFile(), targetDir.toFile());
+            // Keep the sub-directories: file names repeat from one to another.
+            var file = it.next();
+            var target = targetDir.resolve(dir.relativize(file));
+            FileUtil.moveFileToDir(
+                    file.toFile(), target.getParent().toFile());
         }
     }
 

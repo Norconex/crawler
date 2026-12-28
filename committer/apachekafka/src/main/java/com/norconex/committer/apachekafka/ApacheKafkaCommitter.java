@@ -15,16 +15,21 @@
 
 package com.norconex.committer.apachekafka;
 
+import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
 
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.clients.producer.RecordMetadata;
 import org.apache.kafka.common.serialization.StringSerializer;
 
 import com.norconex.committer.core.CommitterException;
@@ -70,7 +75,7 @@ public class ApacheKafkaCommitter
 
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private KafkaProducer<String, String> producer;
+    private Producer<String, String> producer;
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private KafkaAdmin kafkaAdmin;
@@ -116,13 +121,16 @@ public class ApacheKafkaCommitter
     protected void commitBatch(Iterator<CommitterRequest> it)
             throws CommitterException {
         if (producer == null) {
-            createProducer();
+            producer = createProducer();
         }
 
         LOG.info("Committing batch to Apache Kafka");
 
         var docCountUpserts = 0;
         var docCountDeletes = 0;
+        // Sending is asynchronous: a record Kafka refuses is only reported
+        // by its future.
+        var results = new ArrayList<Future<RecordMetadata>>();
         try {
             while (it.hasNext()) {
                 var req = it.next();
@@ -135,7 +143,7 @@ public class ApacheKafkaCommitter
                             upsert.getReference(),
                             json.toString());
 
-                    producer.send(rec);
+                    results.add(producer.send(rec));
 
                     docCountUpserts++;
                     json.setLength(0);
@@ -147,13 +155,18 @@ public class ApacheKafkaCommitter
                             configuration.getTopicName(), delete.getReference(),
                             null);
 
-                    producer.send(rec);
+                    results.add(producer.send(rec));
 
                     docCountDeletes++;
                     json.setLength(0);
                 } else {
                     throw new CommitterException("Unsupported request: " + req);
                 }
+            }
+
+            producer.flush();
+            for (var result : results) {
+                result.get();
             }
 
             if (docCountUpserts > 0) {
@@ -168,24 +181,38 @@ public class ApacheKafkaCommitter
 
         } catch (CommitterException e) {
             throw e;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new CommitterException(
+                    "Interrupted while committing to Apache Kafka.", e);
+        } catch (ExecutionException e) {
+            throw new CommitterException(
+                    "Apache Kafka did not accept the batch.", e.getCause());
         } catch (Exception e) {
             throw new CommitterException(
-                    "Could not commit JSON batch to Elasticsearch.", e);
+                    "Could not commit batch to Apache Kafka.", e);
         }
     }
 
     @Override
     protected void closeBatchCommitter() throws CommitterException {
-        LOG.info("Flushing and closing Kafka Producer client...");
-        producer.flush();
-        producer.close();
-        LOG.info("Done");
-
-        LOG.info("Closing Kafka Admin client");
-        kafkaAdmin.close();
+        // The producer is only created once there is something to send.
+        if (producer != null) {
+            LOG.info("Flushing and closing Kafka Producer client...");
+            producer.flush();
+            producer.close();
+            producer = null;
+            LOG.info("Done");
+        }
+        if (kafkaAdmin != null) {
+            LOG.info("Closing Kafka Admin client");
+            kafkaAdmin.close();
+            kafkaAdmin = null;
+        }
     }
 
-    private synchronized KafkaProducer<String, String> createProducer() {
+    // Package-private so tests can do without a broker.
+    Producer<String, String> createProducer() {
         var props = new Properties();
         props.put("bootstrap.servers", configuration.getBootstrapServers());
         props.put(ProducerConfig.LINGER_MS_CONFIG, "0");
@@ -199,10 +226,10 @@ public class ApacheKafkaCommitter
         props.put(ProducerConfig.ACKS_CONFIG, "all");
         KafkaSecurity.apply(props, configuration);
 
-        producer = new KafkaProducer<>(props);
+        var kafkaProducer = new KafkaProducer<String, String>(props);
 
         LOG.info("Created Apache Kafka producer client");
-        return producer;
+        return kafkaProducer;
     }
 
     private void appendUpsertRequest(StringBuilder json, UpsertRequest upsert)

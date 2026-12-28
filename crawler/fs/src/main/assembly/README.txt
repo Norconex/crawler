@@ -17,6 +17,7 @@ The following are included in the "lib" directory and ready to use:
   Log, Memory                 Generic. Useful for testing and debugging.
   Elasticsearch / OpenSearch  https://crawler.norconex.com/docs/reference/committers/ElasticsearchCommitter
   Apache Solr and compatible  https://crawler.norconex.com/docs/reference/committers/SolrCommitter
+  HTTP endpoint               https://crawler.norconex.com/docs/reference/committers/HttpCommitter
   SQL (JDBC)                  https://crawler.norconex.com/docs/reference/committers/SqlCommitter
                               (add your database JDBC driver to "lib")
 

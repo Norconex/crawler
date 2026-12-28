@@ -1,0 +1,21 @@
+---
+component: HttpPayloadFormat
+module: committer/http
+locale: en
+propertyCoverage: all
+---
+
+# HttpPayloadFormat
+
+## Summary
+
+Format of the request body sent by the HTTP committer.
+
+## Notes
+
+- `JSON`: a JSON array of entries, sent as `application/json`. This is the default.
+- `NDJSON`: one JSON entry per line, sent as `application/x-ndjson`.
+
+See [HttpCommitter](/docs/reference/committers/HttpCommitter) for details.
+
+## Properties
