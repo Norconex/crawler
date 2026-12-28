@@ -26,6 +26,7 @@ import java.util.concurrent.Future;
 import org.apache.commons.lang3.StringUtils;
 import org.apache.commons.text.StringEscapeUtils;
 import org.apache.kafka.clients.producer.KafkaProducer;
+import org.apache.kafka.clients.producer.Producer;
 import org.apache.kafka.clients.producer.ProducerConfig;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.clients.producer.RecordMetadata;
@@ -74,7 +75,7 @@ public class ApacheKafkaCommitter
 
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
-    private KafkaProducer<String, String> producer;
+    private Producer<String, String> producer;
     @EqualsAndHashCode.Exclude
     @ToString.Exclude
     private KafkaAdmin kafkaAdmin;
@@ -120,7 +121,7 @@ public class ApacheKafkaCommitter
     protected void commitBatch(Iterator<CommitterRequest> it)
             throws CommitterException {
         if (producer == null) {
-            createProducer();
+            producer = createProducer();
         }
 
         LOG.info("Committing batch to Apache Kafka");
@@ -210,7 +211,8 @@ public class ApacheKafkaCommitter
         }
     }
 
-    private synchronized KafkaProducer<String, String> createProducer() {
+    // Package-private so tests can do without a broker.
+    Producer<String, String> createProducer() {
         var props = new Properties();
         props.put("bootstrap.servers", configuration.getBootstrapServers());
         props.put(ProducerConfig.LINGER_MS_CONFIG, "0");
@@ -224,10 +226,10 @@ public class ApacheKafkaCommitter
         props.put(ProducerConfig.ACKS_CONFIG, "all");
         KafkaSecurity.apply(props, configuration);
 
-        producer = new KafkaProducer<>(props);
+        var kafkaProducer = new KafkaProducer<String, String>(props);
 
         LOG.info("Created Apache Kafka producer client");
-        return producer;
+        return kafkaProducer;
     }
 
     private void appendUpsertRequest(StringBuilder json, UpsertRequest upsert)
