@@ -19,6 +19,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.apache.commons.io.IOUtils.toInputStream;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatExceptionOfType;
+import static org.assertj.core.api.Assertions.assertThatNoException;
 
 import java.io.File;
 import java.time.Duration;
@@ -28,6 +29,7 @@ import org.apache.commons.io.input.NullInputStream;
 import org.apache.kafka.clients.consumer.Consumer;
 import org.apache.kafka.clients.consumer.ConsumerRecord;
 import org.apache.kafka.clients.producer.ProducerRecord;
+import org.apache.kafka.common.errors.RecordTooLargeException;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.BeforeEach;
@@ -79,6 +81,24 @@ class ApacheKafkaCommitterIT {
     @AfterEach
     void tearDown() {
         consumer.close();
+    }
+
+    @Test
+    void documentKafkaRefusesFailsTheBatch() {
+        // Larger than the producer accepts, 1 MB by default.
+        var tooLarge = "x".repeat(2 * 1024 * 1024);
+
+        assertThatExceptionOfType(CommitterException.class).isThrownBy(
+                () -> withinCommitterSession(c -> c.upsert(upsertRequest(
+                        TEST_ID, tooLarge, new Properties()))))
+                .havingRootCause()
+                .isInstanceOf(RecordTooLargeException.class);
+    }
+
+    @Test
+    void canBeClosedWithoutHavingCommittedAnything() {
+        assertThatNoException()
+                .isThrownBy(() -> withinCommitterSession(c -> {}));
     }
 
     @Test
