@@ -136,6 +136,7 @@ ZIP distributions include these committers, ready to use:
 | Log, Memory                | `LogCommitter`, ...      | Generic, from `nx-committer-core`. Useful for testing.   |
 | Elasticsearch / OpenSearch | `ElasticsearchCommitter` |                                                          |
 | Apache Solr and compatible | `SolrCommitter`          | Standalone and SolrCloud. No ZooKeeper access required.  |
+| Any HTTP endpoint          | `HttpCommitter`          | Batched JSON or NDJSON `POST` requests.                  |
 | SQL                        | `SqlCommitter`           | Add your database's JDBC driver to `lib/`.               |
 
 If you want another committer such as Kafka, Neo4j, IDOL, Amazon CloudSearch,
